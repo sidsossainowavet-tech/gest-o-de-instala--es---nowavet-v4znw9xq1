@@ -36,6 +36,8 @@ export type ChatMessage = {
   timestamp: string
 }
 
+export type StudyStatus = 'Pendente' | 'Planejado' | 'Ativo' | 'Concluído' | 'Rejeitado'
+
 export type Study = {
   id: string
   number: string
@@ -44,7 +46,8 @@ export type Study = {
   animalsMale: number
   animalsFemale: number
   facilityId: string
-  status: 'Planejado' | 'Ativo' | 'Concluído'
+  status: StudyStatus
+  rejectionReason?: string
   conclusionDate?: string | null
   d0Date: string | null
   milestones: Milestone[]
@@ -60,7 +63,7 @@ export type AuditLog = {
   userRole: UserRole
   userName?: string
   action: 'CREATE' | 'UPDATE' | 'DELETE'
-  entityType: 'Study' | 'Facility' | 'User' | 'Capacity'
+  entityType: 'Study' | 'Facility' | 'User' | 'Capacity' | 'Settings'
   entityId: string
   details: string
   oldValue?: string
@@ -74,6 +77,14 @@ export type AccessSchedule = {
   endTime: string
 }
 
+export type UserPermissions = {
+  viewReports: boolean
+  manageStudies: boolean
+  accessSeasonality: boolean
+  exportPdf: boolean
+  shareReports: boolean
+}
+
 export type SystemUser = {
   id: string
   name: string
@@ -83,6 +94,7 @@ export type SystemUser = {
   role: UserRole
   schedule: AccessSchedule
   avatarUrl?: string
+  permissions?: UserPermissions
 }
 
 export type MonthlyCapacity = {
@@ -90,4 +102,11 @@ export type MonthlyCapacity = {
   month: number
   year: number
   maxSlots: number
+}
+
+export type GlobalSettings = {
+  occupancyGoal: number
+  smsPhone: string
+  enableSms: boolean
+  extremeUrgencyAlerts: boolean
 }

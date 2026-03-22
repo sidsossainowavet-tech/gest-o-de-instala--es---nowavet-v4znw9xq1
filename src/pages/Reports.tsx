@@ -36,7 +36,7 @@ import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 import { addDays, isAfter, isBefore } from 'date-fns'
 
 export default function Reports() {
-  const { facilities, studies, monthlyCapacities } = useAppStore()
+  const { facilities, studies, monthlyCapacities, hasPermission } = useAppStore()
   const currentYear = new Date().getFullYear()
   const [selectedYear, setSelectedYear] = useState<string>(currentYear.toString())
   const [seasonalityYear, setSeasonalityYear] = useState<string>(currentYear.toString())
@@ -46,10 +46,12 @@ export default function Reports() {
       const occupied = studies
         .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
         .reduce((acc, s) => acc + s.animalsTotal, 0)
+
+      const capacity = f.isUnderMaintenance ? 0 : f.capacity
       return {
         name: f.name,
         used: occupied,
-        free: Math.max(0, f.capacity - occupied),
+        free: Math.max(0, capacity - occupied),
       }
     })
   }, [facilities, studies])
@@ -166,56 +168,60 @@ export default function Reports() {
           </h1>
           <p className="text-muted-foreground mt-1">Métricas de utilização e responsabilidade.</p>
         </div>
-        <Button onClick={handleExport} variant="outline">
-          <Download className="mr-2 h-4 w-4" /> Exportar PDF
-        </Button>
+        {hasPermission('exportPdf') && (
+          <Button onClick={handleExport} variant="outline">
+            <Download className="mr-2 h-4 w-4" /> Exportar PDF
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card className="col-span-full">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <CardTitle className="flex items-center">
-                <TrendingUp className="mr-2 h-5 w-5 text-primary" /> Dashboard de Sazonalidade
-              </CardTitle>
-              <CardDescription>Histórico de vagas utilizadas ao longo dos meses.</CardDescription>
-            </div>
-            <div className="w-32">
-              <Select value={seasonalityYear} onValueChange={setSeasonalityYear}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Ano" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={(currentYear - 1).toString()}>{currentYear - 1}</SelectItem>
-                  <SelectItem value={currentYear.toString()}>{currentYear}</SelectItem>
-                  <SelectItem value={(currentYear + 1).toString()}>{currentYear + 1}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <ChartContainer config={seasonalityChartConfig} className="h-[300px] w-full">
-              <LineChart
-                data={seasonalityChartData}
-                margin={{ top: 20, right: 20, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} />
-                <RechartsTooltip content={<ChartTooltipContent />} />
-                <Legend content={<ChartLegendContent />} />
-                <Line
-                  type="monotone"
-                  dataKey="vagasUtilizadas"
-                  stroke="var(--color-vagasUtilizadas)"
-                  strokeWidth={2}
-                  dot={{ r: 4 }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
+        {hasPermission('accessSeasonality') && (
+          <Card className="col-span-full">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div>
+                <CardTitle className="flex items-center">
+                  <TrendingUp className="mr-2 h-5 w-5 text-primary" /> Dashboard de Sazonalidade
+                </CardTitle>
+                <CardDescription>Histórico de vagas utilizadas ao longo dos meses.</CardDescription>
+              </div>
+              <div className="w-32">
+                <Select value={seasonalityYear} onValueChange={setSeasonalityYear}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Ano" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={(currentYear - 1).toString()}>{currentYear - 1}</SelectItem>
+                    <SelectItem value={currentYear.toString()}>{currentYear}</SelectItem>
+                    <SelectItem value={(currentYear + 1).toString()}>{currentYear + 1}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={seasonalityChartConfig} className="h-[300px] w-full">
+                <LineChart
+                  data={seasonalityChartData}
+                  margin={{ top: 20, right: 20, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} />
+                  <RechartsTooltip content={<ChartTooltipContent />} />
+                  <Legend content={<ChartLegendContent />} />
+                  <Line
+                    type="monotone"
+                    dataKey="vagasUtilizadas"
+                    stroke="var(--color-vagasUtilizadas)"
+                    strokeWidth={2}
+                    dot={{ r: 4 }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="col-span-full">
           <CardHeader className="flex flex-row items-center justify-between pb-2">

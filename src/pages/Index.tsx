@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Building2,
   MessageCircle,
+  ClipboardList,
 } from 'lucide-react'
 import { addDays, isAfter, isBefore, format, startOfDay } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -20,18 +21,23 @@ import { WhatsAppDispatchDialog } from '@/components/dashboard/WhatsAppDispatchD
 import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 
 export default function Index() {
-  const { studies, facilities } = useAppStore()
+  const { studies, facilities, hasPermission, currentUserRole } = useAppStore()
   const [waOpen, setWaOpen] = useState(false)
 
   const metrics = useMemo(() => {
     const activeStudies = studies.filter((s) => s.status === 'Ativo')
     const occupyingStudies = studies.filter((s) => isStudyActiveOrQuarantined(s))
+    const pendingStudies = studies.filter((s) => s.status === 'Pendente')
 
-    const totalCapacity = facilities.reduce((acc, f) => acc + f.capacity, 0)
+    const totalCapacity = facilities.reduce(
+      (acc, f) => acc + (f.isUnderMaintenance ? 0 : f.capacity),
+      0,
+    )
     const occupiedCapacity = occupyingStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
 
     return {
       activeCount: activeStudies.length,
+      pendingCount: pendingStudies.length,
       occupancyPercentage:
         totalCapacity > 0 ? Math.round((occupiedCapacity / totalCapacity) * 100) : 0,
       freeSlots: Math.max(0, totalCapacity - occupiedCapacity),
@@ -56,6 +62,8 @@ export default function Index() {
     return events.slice(0, 5)
   }, [studies])
 
+  const pendingApprovals = studies.filter((s) => s.status === 'Pendente')
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -66,25 +74,31 @@ export default function Index() {
           <p className="text-muted-foreground mt-1">Bem-vindo ao VetClinical Scheduler.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-700"
-            onClick={() => setWaOpen(true)}
-          >
-            <MessageCircle className="mr-2 h-4 w-4" /> Notificar Equipe
-          </Button>
-          <Button variant="outline" asChild className="hidden sm:inline-flex">
-            <Link to="/instalacoes">Nova Instalação</Link>
-          </Button>
-          <Button asChild>
-            <Link to="/estudos">
-              <Plus className="mr-2 h-4 w-4" /> Novo Estudo
-            </Link>
-          </Button>
+          {hasPermission('shareReports') && (
+            <Button
+              variant="outline"
+              className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-700"
+              onClick={() => setWaOpen(true)}
+            >
+              <MessageCircle className="mr-2 h-4 w-4" /> Notificar Equipe
+            </Button>
+          )}
+          {currentUserRole === 'Manager' && (
+            <Button variant="outline" asChild className="hidden sm:inline-flex">
+              <Link to="/instalacoes">Nova Instalação</Link>
+            </Button>
+          )}
+          {hasPermission('manageStudies') && (
+            <Button asChild>
+              <Link to="/estudos">
+                <Plus className="mr-2 h-4 w-4" /> Novo Estudo
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -97,18 +111,35 @@ export default function Index() {
             <p className="text-xs text-muted-foreground mt-1">Em andamento nas instalações</p>
           </CardContent>
         </Card>
+
+        <Card className={metrics.pendingCount > 0 ? 'border-amber-200 bg-amber-50/30' : ''}>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Aprovações Pendentes
+            </CardTitle>
+            <ClipboardList
+              className={`h-4 w-4 ${metrics.pendingCount > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}
+            />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{metrics.pendingCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">Aguardando administrador</p>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Capacidade Ocupada
             </CardTitle>
-            <AlertCircle className="h-4 w-4 text-amber-500" />
+            <AlertCircle className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{metrics.occupancyPercentage}%</div>
             <Progress value={metrics.occupancyPercentage} className="h-2 mt-2" />
           </CardContent>
         </Card>
+
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -122,6 +153,53 @@ export default function Index() {
           </CardContent>
         </Card>
       </div>
+
+      {currentUserRole === 'Manager' && pendingApprovals.length > 0 && (
+        <Card className="border-amber-200 animate-fade-in-up">
+          <CardHeader className="pb-3 bg-amber-50/50 rounded-t-lg">
+            <CardTitle className="text-amber-800 flex items-center">
+              <ClipboardList className="mr-2 h-5 w-5" /> Fila de Aprovação de Estudos
+            </CardTitle>
+            <CardDescription className="text-amber-700/70">
+              Estudos que requerem autorização antes de ocuparem vagas ou entrarem na fila.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {pendingApprovals.slice(0, 3).map((study) => (
+                <div
+                  key={study.id}
+                  className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors"
+                >
+                  <div>
+                    <p className="font-semibold">
+                      {study.number}{' '}
+                      <span className="text-muted-foreground font-normal text-sm">
+                        ({study.investigator})
+                      </span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Instalação requisitada:{' '}
+                      {facilities.find((f) => f.id === study.facilityId)?.name} •{' '}
+                      {study.animalsTotal} animais
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/estudos">Analisar</Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+            {pendingApprovals.length > 3 && (
+              <div className="p-3 text-center border-t bg-muted/20">
+                <Link to="/estudos" className="text-sm text-primary hover:underline font-medium">
+                  Ver todos os {pendingApprovals.length} pendentes
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="col-span-1">
@@ -174,8 +252,10 @@ export default function Index() {
               const occupied = studies
                 .filter((s) => s.facilityId === facility.id && isStudyActiveOrQuarantined(s))
                 .reduce((acc, s) => acc + s.animalsTotal, 0)
+
+              const capacity = facility.isUnderMaintenance ? 0 : facility.capacity
               const perc =
-                facility.capacity > 0 ? Math.round((occupied / facility.capacity) * 100) : 0
+                capacity > 0 ? Math.round((occupied / capacity) * 100) : occupied > 0 ? 100 : 0
               const isFull = perc >= 100
 
               return (
@@ -183,14 +263,20 @@ export default function Index() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{facility.name}</span>
-                      {isFull && (
+                      {facility.isUnderMaintenance ? (
                         <Badge variant="destructive" className="h-5 text-[10px]">
-                          Lotado
+                          Manutenção
                         </Badge>
+                      ) : (
+                        isFull && (
+                          <Badge variant="destructive" className="h-5 text-[10px]">
+                            Lotado
+                          </Badge>
+                        )
                       )}
                     </div>
                     <span className="text-sm text-muted-foreground">
-                      {occupied} / {facility.capacity}
+                      {occupied} / {capacity}
                     </span>
                   </div>
                   <Progress

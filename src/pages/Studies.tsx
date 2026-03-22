@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Plus, Edit2, Calendar as CalendarIcon, Trash2, Eye } from 'lucide-react'
+import {
+  Plus,
+  Edit2,
+  Calendar as CalendarIcon,
+  Trash2,
+  Eye,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react'
 import { format } from 'date-fns'
 
 import useAppStore from '@/stores/useAppStore'
@@ -16,13 +24,36 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { StudySheet } from '@/components/studies/StudySheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { toast } from 'sonner'
 
 export default function Studies() {
-  const { studies, facilities, addStudy, updateStudy, deleteStudy, currentUserRole } = useAppStore()
+  const {
+    studies,
+    facilities,
+    addStudy,
+    updateStudy,
+    deleteStudy,
+    hasPermission,
+    currentUserRole,
+  } = useAppStore()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedStudy, setSelectedStudy] = useState<Study | null>(null)
 
-  const isIntern = currentUserRole === 'Intern'
+  const [rejectDialog, setRejectDialog] = useState<{ open: boolean; study: Study | null }>({
+    open: false,
+    study: null,
+  })
+  const [rejectReason, setRejectReason] = useState('')
+
+  const canManage = hasPermission('manageStudies')
   const isManager = currentUserRole === 'Manager'
 
   const handleEdit = (study: Study) => {
@@ -43,8 +74,32 @@ export default function Studies() {
     }
   }
 
+  const handleApprove = (study: Study) => {
+    updateStudy({ ...study, status: 'Planejado' })
+    toast.success(`Estudo ${study.number} aprovado com sucesso! Agora ele pode ser alocado.`)
+  }
+
+  const confirmReject = () => {
+    if (rejectDialog.study) {
+      updateStudy({
+        ...rejectDialog.study,
+        status: 'Rejeitado',
+        rejectionReason: rejectReason,
+      })
+      toast.info(`Estudo ${rejectDialog.study.number} foi rejeitado.`)
+      setRejectDialog({ open: false, study: null })
+      setRejectReason('')
+    }
+  }
+
   const getStatusBadge = (status: Study['status']) => {
     switch (status) {
+      case 'Pendente':
+        return (
+          <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-300">
+            Pendente
+          </Badge>
+        )
       case 'Ativo':
         return (
           <Badge
@@ -66,6 +121,15 @@ export default function Studies() {
             Concluído
           </Badge>
         )
+      case 'Rejeitado':
+        return (
+          <Badge
+            variant="destructive"
+            className="bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
+          >
+            Rejeitado
+          </Badge>
+        )
     }
   }
 
@@ -80,7 +144,7 @@ export default function Studies() {
             Gerencie as aprovações, alocação animal e cronogramas relativos.
           </p>
         </div>
-        {!isIntern && (
+        {canManage && (
           <Button onClick={handleNew}>
             <Plus className="mr-2 h-4 w-4" /> Novo Estudo
           </Button>
@@ -111,8 +175,16 @@ export default function Studies() {
                 studies.map((study) => (
                   <TableRow key={study.id} className="hover:bg-slate-50/50 dark:hover:bg-muted/10">
                     <TableCell>
-                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                      <div className="font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
                         {study.number}
+                        {study.status === 'Rejeitado' && study.rejectionReason && (
+                          <span
+                            className="text-[10px] bg-red-100 text-red-700 px-1.5 rounded truncate max-w-[100px]"
+                            title={study.rejectionReason}
+                          >
+                            Motivo: {study.rejectionReason}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-muted-foreground">{study.ceua}</div>
                     </TableCell>
@@ -141,8 +213,30 @@ export default function Studies() {
                       )}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
+                      {isManager && study.status === 'Pendente' && (
+                        <div className="inline-flex gap-1 mr-2 border-r pr-2 border-border/50">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-emerald-600 hover:bg-emerald-50"
+                            onClick={() => handleApprove(study)}
+                            title="Aprovar"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-red-600 hover:bg-red-50"
+                            onClick={() => setRejectDialog({ open: true, study })}
+                            title="Rejeitar"
+                          >
+                            <XCircle className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(study)}>
-                        {isIntern ? (
+                        {!canManage ? (
                           <>
                             <Eye className="h-4 w-4 sm:mr-2" />
                             <span className="hidden sm:inline">Ver</span>
@@ -158,7 +252,7 @@ export default function Studies() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive ml-2"
+                          className="text-destructive ml-1"
                           onClick={() => deleteStudy(study.id)}
                         >
                           <Trash2 className="h-4 w-4 sm:mr-2" />{' '}
@@ -182,6 +276,37 @@ export default function Studies() {
         allStudies={studies}
         onSave={handleSave}
       />
+
+      <Dialog
+        open={rejectDialog.open}
+        onOpenChange={(o) => !o && setRejectDialog({ open: false, study: null })}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rejeitar Estudo</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              Você está rejeitando a solicitação do estudo{' '}
+              <strong>{rejectDialog.study?.number}</strong>. Por favor, informe o motivo para o
+              requisitante (opcional).
+            </p>
+            <Textarea
+              placeholder="Ex: Capacidade insuficiente neste período..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectDialog({ open: false, study: null })}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={confirmReject}>
+              Rejeitar Solicitação
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
-  Mail,
   Plus,
   Trash2,
   Calendar as CalendarIcon,
@@ -65,7 +64,7 @@ const emptyStudy: Partial<Study> = {
   animalsTotal: 0,
   animalsMale: 0,
   animalsFemale: 0,
-  status: 'Planejado',
+  status: 'Pendente',
   investigator: '',
   milestones: [],
   attachments: [],
@@ -80,8 +79,9 @@ export function StudySheet({
   allStudies,
   onSave,
 }: StudySheetProps) {
-  const { currentUserRole, updateStudy, users, monthlyCapacities } = useAppStore()
-  const isIntern = currentUserRole === 'Intern'
+  const { currentUserRole, updateStudy, users, monthlyCapacities, hasPermission } = useAppStore()
+
+  const canManage = hasPermission('manageStudies')
 
   const [formData, setFormData] = useState<Partial<Study>>(emptyStudy)
   const [d0Date, setD0Date] = useState<Date | null>(null)
@@ -96,7 +96,9 @@ export function StudySheet({
       setFormData(study)
       setD0Date(study.d0Date ? new Date(study.d0Date) : null)
     } else if (open) {
-      setFormData(emptyStudy)
+      // Default to Pendente if not manager, though managers also create pendings depending on flow.
+      // Requirement: "When a new study is created... its initial status must be Pending Approval"
+      setFormData({ ...emptyStudy, status: 'Pendente' })
       setD0Date(null)
     }
   }, [study, open])
@@ -135,7 +137,7 @@ export function StudySheet({
   }, [d0Date, monthlyCapacities, allStudies, formData.id])
 
   const isScheduleSigned = !!formData.scheduleSignature
-  const canEditSchedule = !isIntern && !isScheduleSigned
+  const canEditSchedule = canManage && !isScheduleSigned
 
   const handleSave = () => {
     const { number, ceua, animalsTotal, animalsMale, animalsFemale, facilityId, investigator } =
@@ -200,7 +202,7 @@ export function StudySheet({
       chatMessages: formData.chatMessages || [],
     })
 
-    toast.success('Estudo salvo com sucesso.')
+    toast.success(study ? 'Estudo salvo com sucesso.' : 'Estudo submetido para aprovação.')
     onOpenChange(false)
   }
 
@@ -286,9 +288,28 @@ export function StudySheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent className="sm:max-w-xl md:max-w-3xl overflow-y-auto w-full">
           <SheetHeader className="pb-4">
-            <SheetTitle>{study ? 'Detalhes do Estudo' : 'Novo Estudo Clínico'}</SheetTitle>
+            <SheetTitle>
+              {study ? 'Detalhes do Estudo' : 'Novo Estudo Clínico'}
+              {formData.status === 'Pendente' && (
+                <Badge className="ml-3 bg-amber-100 text-amber-800 hover:bg-amber-100 border-amber-300">
+                  Pendente de Aprovação
+                </Badge>
+              )}
+              {formData.status === 'Rejeitado' && (
+                <Badge className="ml-3 bg-red-100 text-red-800 hover:bg-red-100 border-red-300">
+                  Rejeitado
+                </Badge>
+              )}
+            </SheetTitle>
             <SheetDescription>Informações gerais, cronograma e documentos anexos.</SheetDescription>
           </SheetHeader>
+
+          {formData.status === 'Rejeitado' && formData.rejectionReason && (
+            <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded-md mb-4 text-sm">
+              <span className="font-semibold block mb-1">Motivo da Rejeição:</span>
+              {formData.rejectionReason}
+            </div>
+          )}
 
           <Tabs defaultValue="geral" className="w-full">
             <TabsList className="grid w-full grid-cols-4">
@@ -306,7 +327,7 @@ export function StudySheet({
                     value={formData.number}
                     onChange={(e) => setFormData({ ...formData, number: e.target.value })}
                     placeholder="EST-000"
-                    disabled={isIntern}
+                    disabled={!canManage}
                   />
                 </div>
                 <div className="space-y-2">
@@ -315,7 +336,7 @@ export function StudySheet({
                     value={formData.ceua}
                     onChange={(e) => setFormData({ ...formData, ceua: e.target.value })}
                     placeholder="CEUA-123"
-                    disabled={isIntern}
+                    disabled={!canManage}
                   />
                 </div>
               </div>
@@ -325,7 +346,7 @@ export function StudySheet({
                 <Select
                   value={formData.investigator}
                   onValueChange={(v) => setFormData({ ...formData, investigator: v })}
-                  disabled={isIntern}
+                  disabled={!canManage}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione um investigador..." />
@@ -357,7 +378,7 @@ export function StudySheet({
                     onChange={(e) =>
                       setFormData({ ...formData, animalsTotal: Number(e.target.value) })
                     }
-                    disabled={isIntern}
+                    disabled={!canManage}
                   />
                 </div>
                 <div className="space-y-2">
@@ -368,7 +389,7 @@ export function StudySheet({
                     onChange={(e) =>
                       setFormData({ ...formData, animalsMale: Number(e.target.value) })
                     }
-                    disabled={isIntern}
+                    disabled={!canManage}
                   />
                 </div>
                 <div className="space-y-2">
@@ -379,7 +400,7 @@ export function StudySheet({
                     onChange={(e) =>
                       setFormData({ ...formData, animalsFemale: Number(e.target.value) })
                     }
-                    disabled={isIntern}
+                    disabled={!canManage}
                   />
                 </div>
               </div>
@@ -390,7 +411,7 @@ export function StudySheet({
                   <Select
                     value={formData.facilityId}
                     onValueChange={(v) => setFormData({ ...formData, facilityId: v })}
-                    disabled={isIntern}
+                    disabled={!canManage}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione..." />
@@ -411,17 +432,24 @@ export function StudySheet({
                     onValueChange={(v) =>
                       setFormData({ ...formData, status: v as Study['status'] })
                     }
-                    disabled={isIntern}
+                    disabled={currentUserRole !== 'Manager'} // Only Manager can manually change status freely
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="Pendente">Pendente</SelectItem>
                       <SelectItem value="Planejado">Planejado</SelectItem>
                       <SelectItem value="Ativo">Ativo</SelectItem>
                       <SelectItem value="Concluído">Concluído</SelectItem>
+                      <SelectItem value="Rejeitado">Rejeitado</SelectItem>
                     </SelectContent>
                   </Select>
+                  {currentUserRole !== 'Manager' && (
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Apenas Admins podem alterar o status manualmente.
+                    </p>
+                  )}
                 </div>
               </div>
             </TabsContent>
@@ -469,7 +497,7 @@ export function StudySheet({
                       setFormData((prev) => ({ ...prev, scheduleSignature: signature }))
                       toast.success('Cronograma assinado digitalmente.')
                     }}
-                    disabled={isIntern}
+                    disabled={!canManage}
                   >
                     <PenTool className="mr-2 h-4 w-4" /> Assinar e Aprovar
                   </Button>
@@ -530,7 +558,7 @@ export function StudySheet({
               </div>
 
               <div className="space-y-4">
-                {!isIntern && canEditSchedule && (
+                {canEditSchedule && (
                   <div className="flex items-end gap-2">
                     <div className="space-y-2 w-24 shrink-0">
                       <Label>Dia</Label>
@@ -561,14 +589,14 @@ export function StudySheet({
                         <TableHead className="w-20">Dia</TableHead>
                         <TableHead>Evento</TableHead>
                         <TableHead className="w-32">Data</TableHead>
-                        {!isIntern && canEditSchedule && <TableHead className="w-16"></TableHead>}
+                        {canEditSchedule && <TableHead className="w-16"></TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {!formData.milestones || formData.milestones.length === 0 ? (
                         <TableRow>
                           <TableCell
-                            colSpan={!isIntern && canEditSchedule ? 4 : 3}
+                            colSpan={canEditSchedule ? 4 : 3}
                             className="text-center text-muted-foreground h-24"
                           >
                             Nenhum evento adicionado.
@@ -584,7 +612,7 @@ export function StudySheet({
                             <TableCell className="text-muted-foreground">
                               {d0Date ? format(addDays(d0Date, m.dayOffset), 'dd/MM/yyyy') : '-'}
                             </TableCell>
-                            {!isIntern && canEditSchedule && (
+                            {canEditSchedule && (
                               <TableCell>
                                 <Button
                                   variant="ghost"
@@ -612,7 +640,7 @@ export function StudySheet({
                   accept=".pdf"
                   id="file-upload"
                   className="max-w-xs"
-                  disabled={isIntern}
+                  disabled={!canManage}
                 />
                 <Button
                   type="button"
@@ -639,7 +667,7 @@ export function StudySheet({
                       toast.error('Selecione um arquivo PDF primeiro.')
                     }
                   }}
-                  disabled={isIntern}
+                  disabled={!canManage}
                 >
                   Upload
                 </Button>
@@ -706,14 +734,14 @@ export function StudySheet({
                                   }))
                                   toast.success('Documento assinado digitalmente.')
                                 }}
-                                disabled={isIntern}
+                                disabled={!canManage}
                               >
                                 Assinar
                               </Button>
                             )}
                           </TableCell>
                           <TableCell>
-                            {!isIntern && !doc.signature && (
+                            {canManage && !doc.signature && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -801,9 +829,13 @@ export function StudySheet({
 
           <SheetFooter className="pt-8 mt-auto">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {isIntern ? 'Fechar' : 'Cancelar'}
+              {!canManage ? 'Fechar' : 'Cancelar'}
             </Button>
-            {!isIntern && <Button onClick={handleSave}>Salvar Estudo</Button>}
+            {canManage && (
+              <Button onClick={handleSave}>
+                {study ? 'Salvar Alterações' : 'Submeter Estudo'}
+              </Button>
+            )}
           </SheetFooter>
         </SheetContent>
       </Sheet>

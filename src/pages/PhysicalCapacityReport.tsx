@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Mail, MessageCircle, Download } from 'lucide-react'
+import { Mail, MessageCircle, Download, Target } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -10,6 +10,7 @@ import {
   YAxis,
   Tooltip as RechartsTooltip,
   Legend,
+  ReferenceLine,
 } from 'recharts'
 import { ChartContainer, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart'
 import {
@@ -20,15 +21,20 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
 import useAppStore from '@/stores/useAppStore'
 import { addDays, startOfMonth, endOfMonth, isBefore, isAfter, format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { toast } from 'sonner'
 
 export default function PhysicalCapacityReport() {
-  const { facilities, studies, currentUser } = useAppStore()
+  const { facilities, studies, currentUser, globalSettings, hasPermission } = useAppStore()
 
-  const totalPhysicalSlots = facilities.reduce((acc, f) => acc + f.capacity, 0)
+  const totalPhysicalSlots = facilities.reduce(
+    (acc, f) => acc + (f.isUnderMaintenance ? 0 : f.capacity),
+    0,
+  )
+  const goalValue = totalPhysicalSlots * (globalSettings.occupancyGoal / 100)
 
   const reportData = useMemo(() => {
     const data = []
@@ -134,33 +140,47 @@ export default function PhysicalCapacityReport() {
             Relatório de Estruturas Físicas
           </h1>
           <p className="text-muted-foreground mt-1">
-            Acompanhe a ocupação temporal dos slots, incluindo período de quarentena.
+            Acompanhe a ocupação temporal dos slots e o desempenho frente às metas de ocupação.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            className="bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 border-[#25D366]/20"
-            onClick={handleShareWhatsApp}
-          >
-            <MessageCircle className="mr-2 h-4 w-4" /> Enviar para WhatsApp
-          </Button>
-          <Button variant="outline" onClick={handleShareEmail}>
-            <Mail className="mr-2 h-4 w-4" /> Enviar para E-mail
-          </Button>
-          <Button onClick={handleExportPDF}>
-            <Download className="mr-2 h-4 w-4" /> Exportar PDF
-          </Button>
+          {hasPermission('shareReports') && (
+            <>
+              <Button
+                variant="outline"
+                className="bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 border-[#25D366]/20"
+                onClick={handleShareWhatsApp}
+              >
+                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
+              </Button>
+              <Button variant="outline" onClick={handleShareEmail}>
+                <Mail className="mr-2 h-4 w-4" /> E-mail
+              </Button>
+            </>
+          )}
+          {hasPermission('exportPdf') && (
+            <Button onClick={handleExportPDF}>
+              <Download className="mr-2 h-4 w-4" /> Exportar PDF
+            </Button>
+          )}
         </div>
       </div>
 
       <Card className="print:shadow-none print:border-none print-border">
         <CardHeader className="print:pb-2">
-          <CardTitle>Visão Temporal de Ocupação</CardTitle>
-          <CardDescription className="print:hidden">
-            Gráfico mensal mostrando vagas ocupadas vs vagas livres. Vagas ocupadas consideram
-            estudos ativos e o período de 5 dias de quarentena pós-estudo.
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Visão Temporal de Ocupação</CardTitle>
+              <CardDescription className="print:hidden">
+                Gráfico mensal mostrando vagas ocupadas vs livres, com linha de meta estipulada em{' '}
+                {globalSettings.occupancyGoal}%.
+              </CardDescription>
+            </div>
+            <Badge variant="outline" className="hidden sm:inline-flex bg-slate-50 border-slate-200">
+              <Target className="mr-1.5 h-3.5 w-3.5 text-primary" /> Meta:{' '}
+              {globalSettings.occupancyGoal}% ({Math.round(goalValue)} vagas)
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[350px] w-full print:h-[250px]">
@@ -170,6 +190,19 @@ export default function PhysicalCapacityReport() {
               <YAxis tickLine={false} axisLine={false} />
               <RechartsTooltip content={<ChartTooltipContent />} />
               <Legend content={<ChartLegendContent />} />
+              {totalPhysicalSlots > 0 && (
+                <ReferenceLine
+                  y={goalValue}
+                  stroke="hsl(var(--primary))"
+                  strokeDasharray="3 3"
+                  label={{
+                    position: 'top',
+                    value: 'Meta de Ocupação',
+                    fill: 'hsl(var(--primary))',
+                    fontSize: 12,
+                  }}
+                />
+              )}
               <Bar
                 dataKey="Ocupadas"
                 stackId="a"
@@ -191,7 +224,7 @@ export default function PhysicalCapacityReport() {
 
       <Card className="print:shadow-none print:border-none print-border">
         <CardHeader className="print:pb-2">
-          <CardTitle>Dados Mensais</CardTitle>
+          <CardTitle>Dados Mensais e Desempenho</CardTitle>
         </CardHeader>
         <CardContent className="p-0 print:px-4 print:pb-4">
           <Table>
@@ -202,12 +235,17 @@ export default function PhysicalCapacityReport() {
                 <TableHead className="text-right">Vagas Ocupadas</TableHead>
                 <TableHead className="text-right">Vagas Disponíveis</TableHead>
                 <TableHead className="text-right">Taxa de Ocupação</TableHead>
+                <TableHead className="text-right">Status da Meta</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {reportData.map((row, idx) => {
                 const occupancyRate =
                   row.Total > 0 ? Math.round((row.Ocupadas / row.Total) * 100) : 0
+
+                const isOverGoal = occupancyRate > globalSettings.occupancyGoal
+                const isSeverelyUnder = occupancyRate < globalSettings.occupancyGoal - 20
+
                 return (
                   <TableRow key={idx}>
                     <TableCell className="font-medium capitalize">
@@ -220,7 +258,30 @@ export default function PhysicalCapacityReport() {
                     <TableCell className="text-right font-medium text-primary">
                       {row.Disponíveis}
                     </TableCell>
-                    <TableCell className="text-right">{occupancyRate}%</TableCell>
+                    <TableCell className="text-right font-medium">{occupancyRate}%</TableCell>
+                    <TableCell className="text-right">
+                      {row.Total === 0 ? (
+                        <span className="text-xs text-muted-foreground">-</span>
+                      ) : isOverGoal ? (
+                        <Badge
+                          variant="outline"
+                          className="bg-amber-50 text-amber-600 border-amber-200"
+                        >
+                          Acima da Meta
+                        </Badge>
+                      ) : isSeverelyUnder ? (
+                        <Badge variant="outline" className="bg-red-50 text-red-600 border-red-200">
+                          Muito Abaixo
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="bg-emerald-50 text-emerald-600 border-emerald-200"
+                        >
+                          Dentro da Meta
+                        </Badge>
+                      )}
+                    </TableCell>
                   </TableRow>
                 )
               })}

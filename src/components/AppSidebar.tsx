@@ -38,22 +38,29 @@ const getInitials = (name: string) =>
 
 export default function AppSidebar() {
   const location = useLocation()
-  const { currentUserRole, currentUser, logout } = useAppStore()
+  const { currentUserRole, currentUser, logout, hasPermission } = useAppStore()
 
-  const items = [
+  const mainItems = [
     { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
     { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
     { title: 'Instalações', url: '/instalacoes', icon: Building2 },
-    { title: 'Relatório Estruturas', url: '/relatorio-estruturas', icon: Building },
-    { title: 'Relatórios Gerais', url: '/relatorios', icon: BarChart2 },
-    { title: 'Analytics', url: '/analytics', icon: PieChart },
   ]
 
+  if (hasPermission('viewReports')) {
+    mainItems.push({ title: 'Relatório Estruturas', url: '/relatorio-estruturas', icon: Building })
+    mainItems.push({ title: 'Relatórios Gerais', url: '/relatorios', icon: BarChart2 })
+  }
+
+  if (hasPermission('accessSeasonality')) {
+    mainItems.push({ title: 'Analytics', url: '/analytics', icon: PieChart })
+  }
+
+  const adminItems = []
   if (currentUserRole === 'Manager') {
-    items.push({ title: 'Capacidade Mensal', url: '/capacidade', icon: CalendarDays })
-    items.push({ title: 'Usuários', url: '/usuarios', icon: Users })
-    items.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
-    items.push({ title: 'Configurações', url: '/settings', icon: Settings })
+    adminItems.push({ title: 'Capacidade Mensal', url: '/capacidade', icon: CalendarDays })
+    adminItems.push({ title: 'Usuários', url: '/usuarios', icon: Users })
+    adminItems.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
+    adminItems.push({ title: 'Configurações', url: '/settings', icon: Settings })
   }
 
   return (
@@ -72,7 +79,7 @@ export default function AppSidebar() {
           <SidebarGroupLabel>Menu Principal</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
+              {mainItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild isActive={location.pathname === item.url}>
                     <Link to={item.url}>
@@ -85,6 +92,26 @@ export default function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {adminItems.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administração</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={location.pathname === item.url}>
+                      <Link to={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4">

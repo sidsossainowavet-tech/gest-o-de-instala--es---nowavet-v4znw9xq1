@@ -1,5 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { Facility, Study, AuditLog, UserRole, SystemUser, MonthlyCapacity } from '@/lib/types'
+import {
+  Facility,
+  Study,
+  AuditLog,
+  UserRole,
+  SystemUser,
+  MonthlyCapacity,
+  GlobalSettings,
+  UserPermissions,
+} from '@/lib/types'
 
 interface AppStoreContextType {
   facilities: Facility[]
@@ -7,12 +16,14 @@ interface AppStoreContextType {
   auditLogs: AuditLog[]
   users: SystemUser[]
   monthlyCapacities: MonthlyCapacity[]
+  globalSettings: GlobalSettings
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
   isAuthenticated: boolean
   currentUser: SystemUser | null
   login: (email: string, password?: string) => boolean
   logout: () => void
+  hasPermission: (permission: keyof UserPermissions) => boolean
   addFacility: (facility: Facility) => void
   updateFacility: (facility: Facility) => void
   deleteFacility: (id: string) => void
@@ -25,6 +36,7 @@ interface AppStoreContextType {
   updateUser: (user: SystemUser) => void
   deleteUser: (id: string) => void
   setMonthlyCapacity: (capacity: MonthlyCapacity) => void
+  updateGlobalSettings: (settings: Partial<GlobalSettings>) => void
 }
 
 const INITIAL_FACILITIES: Facility[] = [
@@ -73,11 +85,32 @@ const INITIAL_STUDIES: Study[] = [
     facilityId: 'f1',
     status: 'Concluído',
     d0Date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString(),
-    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(), // In quarantine
+    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
     investigator: 'Dra. Silva',
     milestones: [],
   },
+  {
+    id: 's4',
+    number: 'EST-2024-004',
+    ceua: 'CEUA-1111/24',
+    animalsTotal: 15,
+    animalsMale: 10,
+    animalsFemale: 5,
+    facilityId: 'f2',
+    status: 'Pendente',
+    d0Date: null,
+    investigator: 'Dra. Ana Silva',
+    milestones: [],
+  },
 ]
+
+const DEFAULT_PERMISSIONS: UserPermissions = {
+  viewReports: true,
+  manageStudies: false,
+  accessSeasonality: false,
+  exportPdf: false,
+  shareReports: false,
+}
 
 const INITIAL_USERS: SystemUser[] = [
   {
@@ -103,6 +136,10 @@ const INITIAL_USERS: SystemUser[] = [
       startTime: '08:00',
       endTime: '18:00',
     },
+    permissions: {
+      ...DEFAULT_PERMISSIONS,
+      manageStudies: true,
+    },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=2',
   },
 ]
@@ -111,6 +148,13 @@ const INITIAL_CAPACITIES: MonthlyCapacity[] = [
   { id: 'c1', month: new Date().getMonth() + 1, year: new Date().getFullYear(), maxSlots: 5 },
   { id: 'c2', month: new Date().getMonth() + 2, year: new Date().getFullYear(), maxSlots: 8 },
 ]
+
+const INITIAL_SETTINGS: GlobalSettings = {
+  occupancyGoal: 80,
+  smsPhone: '+55 11 99999-0000',
+  enableSms: true,
+  extremeUrgencyAlerts: true,
+}
 
 const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined)
 
@@ -122,6 +166,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [monthlyCapacities, setMonthlyCapacities] = useState<MonthlyCapacity[]>(() => {
     const stored = localStorage.getItem('vetclinical_capacities')
     return stored ? JSON.parse(stored) : INITIAL_CAPACITIES
+  })
+
+  const [globalSettings, setGlobalSettings] = useState<GlobalSettings>(() => {
+    const stored = localStorage.getItem('vetclinical_settings')
+    return stored ? JSON.parse(stored) : INITIAL_SETTINGS
   })
 
   const [users, setUsers] = useState<SystemUser[]>(() => {
@@ -136,6 +185,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     localStorage.setItem('vetclinical_capacities', JSON.stringify(monthlyCapacities))
   }, [monthlyCapacities])
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_settings', JSON.stringify(globalSettings))
+  }, [globalSettings])
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem('vetclinical_auth') === 'true'
@@ -153,6 +206,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     }
     return 'Manager'
   })
+
+  const hasPermission = (permission: keyof UserPermissions) => {
+    if (currentUserRole === 'Manager') return true
+    return !!currentUser?.permissions?.[permission]
+  }
 
   const login = (email: string, password?: string) => {
     const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
@@ -202,6 +260,14 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     ])
   }
 
+  const updateGlobalSettings = (settings: Partial<GlobalSettings>) => {
+    setGlobalSettings((prev) => {
+      const updated = { ...prev, ...settings }
+      logAction('UPDATE', 'Settings', 'global', 'Configurações globais atualizadas.')
+      return updated
+    })
+  }
+
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
     logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
@@ -225,7 +291,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
           const waitlist = f.waitlist || []
           if (!waitlist.find((w) => w.studyId === studyId)) {
             logAction('UPDATE', 'Facility', facilityId, `Estudo adicionado à fila de espera.`)
-            return { ...f, waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }] }
+            return {
+              ...f,
+              waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }],
+            }
           }
         }
         return f
@@ -312,12 +381,14 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         auditLogs,
         users,
         monthlyCapacities,
+        globalSettings,
         currentUserRole,
         setCurrentUserRole,
         isAuthenticated,
         currentUser,
         login,
         logout,
+        hasPermission,
         addFacility,
         updateFacility,
         deleteFacility,
@@ -330,6 +401,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         updateUser,
         deleteUser,
         setMonthlyCapacity,
+        updateGlobalSettings,
       }}
     >
       {children}

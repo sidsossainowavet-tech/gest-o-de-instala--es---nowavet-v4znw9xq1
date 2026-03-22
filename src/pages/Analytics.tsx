@@ -31,9 +31,10 @@ import useAppStore from '@/stores/useAppStore'
 import { GanttChart } from '@/components/GanttChart'
 import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 import { format } from 'date-fns'
+import { Navigate } from 'react-router-dom'
 
 export default function Analytics() {
-  const { facilities, studies } = useAppStore()
+  const { facilities, studies, hasPermission } = useAppStore()
   const [period, setPeriod] = useState('6m')
   const [selectedFacility, setSelectedFacility] = useState('all')
 
@@ -42,6 +43,10 @@ export default function Analytics() {
     currentYear.toString(),
     (currentYear - 1).toString(),
   ])
+
+  if (!hasPermission('accessSeasonality')) {
+    return <Navigate to="/" replace />
+  }
 
   const chartData = useMemo(() => {
     const months = period === '3m' ? 3 : period === '12m' ? 12 : 6
@@ -57,7 +62,7 @@ export default function Analytics() {
 
       facilities.forEach((f) => {
         if (selectedFacility === 'all' || selectedFacility === f.id) {
-          capacity += f.capacity
+          capacity += f.isUnderMaintenance ? 0 : f.capacity
           const randomFactor = i === 0 ? 1 : 0.6 + Math.random() * 0.4
           const currentOccupied = studies
             .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
@@ -165,9 +170,11 @@ export default function Analytics() {
             Visão estratégica, métricas e cronograma de ocupação das instalações.
           </p>
         </div>
-        <Button onClick={handleExportPDF} variant="outline">
-          <Download className="mr-2 h-4 w-4" /> Exportar PDF
-        </Button>
+        {hasPermission('exportPdf') && (
+          <Button onClick={handleExportPDF} variant="outline">
+            <Download className="mr-2 h-4 w-4" /> Exportar PDF
+          </Button>
+        )}
       </div>
 
       <div className="no-print">
