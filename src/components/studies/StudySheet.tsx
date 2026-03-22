@@ -180,6 +180,13 @@ export function StudySheet({
       return
     }
 
+    if (startDate && !capacityValidation.isValid) {
+      toast.error(
+        'A estrutura física selecionada não possui vagas disponíveis suficientes para o período escolhido. Por favor, selecione outras datas ou outra estrutura.',
+      )
+      return
+    }
+
     const totalAllocated = Number(allocatedSlots) || 0
     let newConclusionDate = formData.conclusionDate
 
@@ -187,20 +194,6 @@ export function StudySheet({
       newConclusionDate = new Date().toISOString()
     } else if (formData.status !== 'Concluído') {
       newConclusionDate = null
-    }
-
-    if (formData.isScheduleApproved && !capacityValidation.isValid) {
-      toast.error(
-        'O cronograma não pode ser salvo/aprovado: falta de vagas disponíveis na instalação selecionada para as datas informadas.',
-      )
-      return
-    }
-
-    if (['Planejado', 'Ativo'].includes(formData.status || '') && !capacityValidation.isValid) {
-      toast.error(
-        'O status não pode ser alterado para Planejado/Ativo: falta de vagas disponíveis na instalação selecionada para as datas informadas.',
-      )
-      return
     }
 
     if (startDate && capacityInfo?.configured && capacityInfo.used + 1 > capacityInfo.max) {
@@ -285,6 +278,26 @@ export function StudySheet({
             <span className="font-semibold block mb-1">Motivo da Rejeição:</span>
             {formData.rejectionReason}
           </div>
+        )}
+
+        {startDate && selectedFacility && !capacityValidation.isValid && (
+          <Alert variant="destructive" className="bg-red-50 border-red-200 mb-6">
+            <AlertCircle className="h-4 w-4 text-red-600" />
+            <AlertTitle className="text-red-800">Capacidade da Instalação Excedida</AlertTitle>
+            <AlertDescription className="text-red-700 text-xs mt-1">
+              A estrutura física selecionada não possui vagas disponíveis suficientes para o período
+              escolhido. Por favor, selecione outras datas ou outra estrutura.
+              <br />
+              <span className="opacity-80 block mt-1">
+                O limite de {capacityValidation.maxCapacity} vagas será ultrapassado (atingindo{' '}
+                {capacityValidation.peakOccupancy} vagas) na data{' '}
+                {capacityValidation.overbookedDate
+                  ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+                  : ''}
+                .
+              </span>
+            </AlertDescription>
+          </Alert>
         )}
 
         <Tabs defaultValue="geral" className="w-full">
@@ -447,25 +460,6 @@ export function StudySheet({
 
           <TabsContent value="cronograma" className="space-y-6 pt-4">
             <div className="flex flex-col gap-4">
-              {startDate && selectedFacility && !capacityValidation.isValid && (
-                <Alert variant="destructive" className="bg-red-50 border-red-200">
-                  <AlertCircle className="h-4 w-4 text-red-600" />
-                  <AlertTitle className="text-red-800">
-                    Capacidade da Instalação Excedida
-                  </AlertTitle>
-                  <AlertDescription className="text-red-700 text-xs mt-1">
-                    O cronograma não pode ser criado/aprovado por falta de vagas na instalação{' '}
-                    <strong>{selectedFacility.name}</strong> para as datas selecionadas. O limite de{' '}
-                    {capacityValidation.maxCapacity} vagas será ultrapassado (atingindo{' '}
-                    {capacityValidation.peakOccupancy} vagas) na data{' '}
-                    {capacityValidation.overbookedDate
-                      ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
-                      : ''}
-                    .
-                  </AlertDescription>
-                </Alert>
-              )}
-
               <div className="flex items-center justify-between bg-muted/50 p-4 rounded-lg border">
                 <div>
                   <h4 className="font-medium text-sm">Validação do Cronograma</h4>
@@ -494,7 +488,7 @@ export function StudySheet({
                       }
                       if (!capacityValidation.isValid) {
                         toast.error(
-                          'Capacidade excedida. Ajuste as vagas ou datas antes de aprovar.',
+                          'A estrutura física selecionada não possui vagas disponíveis suficientes para o período escolhido. Por favor, selecione outras datas ou outra estrutura.',
                         )
                         return
                       }
@@ -742,7 +736,9 @@ export function StudySheet({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={handleSave}>{study ? 'Salvar Alterações' : 'Submeter Estudo'}</Button>
+          <Button onClick={handleSave} disabled={!!startDate && !capacityValidation.isValid}>
+            {study ? 'Salvar Alterações' : 'Submeter Estudo'}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
