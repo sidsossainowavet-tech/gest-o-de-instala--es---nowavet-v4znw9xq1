@@ -10,7 +10,7 @@ export type Milestone = {
   dayOffset: number
 }
 
-export type UserRole = 'Manager' | 'Researcher' | 'Intern'
+export type UserRole = 'Manager' | 'Researcher' | 'Intern' | 'Technician' | 'Viewer'
 
 export type DigitalSignature = {
   signedBy: string
@@ -56,9 +56,24 @@ export type AuditLog = {
   timestamp: string
   userRole: UserRole
   action: 'CREATE' | 'UPDATE' | 'DELETE'
-  entityType: 'Study' | 'Facility'
+  entityType: 'Study' | 'Facility' | 'User'
   entityId: string
   details: string
   oldValue?: string
   newValue?: string
+}
+
+export type AccessSchedule = {
+  isRestricted: boolean
+  allowedDays: number[]
+  startTime: string
+  endTime: string
+}
+
+export type SystemUser = {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  schedule: AccessSchedule
 }

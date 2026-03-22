@@ -1,0 +1,168 @@
+import { useState } from 'react'
+import { Plus, Edit2, Trash2, Clock, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { toast } from 'sonner'
+import useAppStore from '@/stores/useAppStore'
+import { SystemUser } from '@/lib/types'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { UserFormDialog } from './UserFormDialog'
+import { cn } from '@/lib/utils'
+
+export function UserManagement() {
+  const { users, addUser, updateUser, deleteUser, currentUserRole } = useAppStore()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingUser, setEditingUser] = useState<SystemUser | null>(null)
+
+  const handleAdd = () => {
+    setEditingUser(null)
+    setDialogOpen(true)
+  }
+
+  const handleEdit = (user: SystemUser) => {
+    setEditingUser(user)
+    setDialogOpen(true)
+  }
+
+  const handleDelete = (id: string) => {
+    if (confirm('Tem certeza que deseja excluir este usuário?')) {
+      deleteUser(id)
+      toast.success('Usuário removido com sucesso.')
+    }
+  }
+
+  const handleSave = (data: any) => {
+    const payload: SystemUser = {
+      id: editingUser ? editingUser.id : Math.random().toString(36).substring(7),
+      ...data,
+    }
+    if (editingUser) {
+      updateUser(payload)
+      toast.success('Usuário atualizado com sucesso.')
+    } else {
+      addUser(payload)
+      toast.success('Usuário criado com sucesso.')
+    }
+    setDialogOpen(false)
+  }
+
+  const getAccessStatus = (schedule: SystemUser['schedule']) => {
+    if (!schedule.isRestricted) {
+      return {
+        label: 'Acesso Irrestrito',
+        indicator: 'bg-emerald-500',
+        summary: 'Sempre Permitido',
+      }
+    }
+    const now = new Date()
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+
+    const isAllowedNow =
+      schedule.allowedDays.includes(now.getDay()) &&
+      time >= schedule.startTime &&
+      time <= schedule.endTime
+    const summary = `${schedule.allowedDays.length} dias, ${schedule.startTime} - ${schedule.endTime}`
+
+    if (!isAllowedNow) {
+      return { label: 'Fora do Horário', indicator: 'bg-destructive', summary }
+    }
+    return { label: 'No Horário', indicator: 'bg-emerald-500', summary }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Controle de Acessos</CardTitle>
+          <CardDescription>
+            Gerencie usuários, papéis e permissões de horário de acesso.
+          </CardDescription>
+        </div>
+        <Button onClick={handleAdd}>
+          <Plus className="mr-2 h-4 w-4" /> Novo Usuário
+        </Button>
+      </CardHeader>
+      <CardContent className="p-0">
+        <Table>
+          <TableHeader className="bg-slate-50/50 dark:bg-muted/20">
+            <TableRow>
+              <TableHead>Usuário</TableHead>
+              <TableHead>Papel</TableHead>
+              <TableHead>Restrição de Horário</TableHead>
+              <TableHead>Status Atual</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {users.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  Nenhum usuário cadastrado.
+                </TableCell>
+              </TableRow>
+            ) : (
+              users.map((user) => {
+                const status = getAccessStatus(user.schedule)
+                return (
+                  <TableRow key={user.id}>
+                    <TableCell>
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {user.name}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{user.email}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="bg-slate-50">
+                        {user.role}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center text-sm">
+                        <Clock className="mr-2 h-4 w-4 text-muted-foreground" />
+                        {status.summary}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className={cn('h-2 w-2 rounded-full', status.indicator)} />
+                        {status.label}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(user)}>
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive"
+                        onClick={() => handleDelete(user.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+
+      <UserFormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        user={editingUser}
+        onSave={handleSave}
+      />
+    </Card>
+  )
+}

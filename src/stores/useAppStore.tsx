@@ -1,16 +1,20 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react'
-import { Facility, Study, AuditLog, UserRole } from '@/lib/types'
+import { Facility, Study, AuditLog, UserRole, SystemUser } from '@/lib/types'
 
 interface AppStoreContextType {
   facilities: Facility[]
   studies: Study[]
   auditLogs: AuditLog[]
+  users: SystemUser[]
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
   addFacility: (facility: Facility) => void
   addStudy: (study: Study) => void
   updateStudy: (study: Study) => void
   deleteStudy: (id: string) => void
+  addUser: (user: SystemUser) => void
+  updateUser: (user: SystemUser) => void
+  deleteUser: (id: string) => void
 }
 
 const INITIAL_FACILITIES: Facility[] = [
@@ -34,7 +38,6 @@ const INITIAL_STUDIES: Study[] = [
     milestones: [
       { id: 'm1', label: 'Aclimatação', dayOffset: -7 },
       { id: 'm2', label: 'Primeira Dose', dayOffset: 0 },
-      { id: 'm3', label: 'Avaliação Clínica', dayOffset: 2 },
     ],
     attachments: [],
   },
@@ -49,10 +52,7 @@ const INITIAL_STUDIES: Study[] = [
     status: 'Planejado',
     d0Date: null,
     investigator: 'Dr. Carlos Mendes',
-    milestones: [
-      { id: 'm4', label: 'Chegada', dayOffset: -3 },
-      { id: 'm5', label: 'Início', dayOffset: 0 },
-    ],
+    milestones: [{ id: 'm4', label: 'Chegada', dayOffset: -3 }],
     attachments: [],
   },
 ]
@@ -69,12 +69,35 @@ const INITIAL_AUDIT_LOGS: AuditLog[] = [
   },
 ]
 
+const INITIAL_USERS: SystemUser[] = [
+  {
+    id: 'u1',
+    name: 'Admin Silva',
+    email: 'admin@vetclinical.com',
+    role: 'Manager',
+    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
+  },
+  {
+    id: 'u2',
+    name: 'João Técnico',
+    email: 'joao@vetclinical.com',
+    role: 'Technician',
+    schedule: {
+      isRestricted: true,
+      allowedDays: [1, 2, 3, 4, 5],
+      startTime: '08:00',
+      endTime: '18:00',
+    },
+  },
+]
+
 const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined)
 
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [facilities, setFacilities] = useState<Facility[]>(INITIAL_FACILITIES)
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS)
+  const [users, setUsers] = useState<SystemUser[]>(INITIAL_USERS)
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Manager')
 
   const logAction = (
@@ -85,25 +108,26 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     oldValue?: string,
     newValue?: string,
   ) => {
-    const newLog: AuditLog = {
-      id: Math.random().toString(36).substring(7),
-      timestamp: new Date().toISOString(),
-      userRole: currentUserRole,
-      action,
-      entityType,
-      entityId,
-      details,
-      oldValue,
-      newValue,
-    }
-    setAuditLogs((prev) => [newLog, ...prev])
+    setAuditLogs((prev) => [
+      {
+        id: Math.random().toString(36).substring(7),
+        timestamp: new Date().toISOString(),
+        userRole: currentUserRole,
+        action,
+        entityType,
+        entityId,
+        details,
+        oldValue,
+        newValue,
+      },
+      ...prev,
+    ])
   }
 
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
     logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
   }
-
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
     logAction(
@@ -115,26 +139,36 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       JSON.stringify({ status: study.status, animals: study.animalsTotal }),
     )
   }
-
   const updateStudy = (study: Study) => {
-    const oldStudy = studies.find((s) => s.id === study.id)
+    const old = studies.find((s) => s.id === study.id)
     setStudies((prev) => prev.map((s) => (s.id === study.id ? study : s)))
     logAction(
       'UPDATE',
       'Study',
       study.id,
       `Estudo ${study.number} atualizado.`,
-      oldStudy ? JSON.stringify({ status: oldStudy.status }) : undefined,
+      old ? JSON.stringify({ status: old.status }) : undefined,
       JSON.stringify({ status: study.status }),
     )
   }
-
   const deleteStudy = (id: string) => {
-    const oldStudy = studies.find((s) => s.id === id)
+    const old = studies.find((s) => s.id === id)
     setStudies((prev) => prev.filter((s) => s.id !== id))
-    if (oldStudy) {
-      logAction('DELETE', 'Study', id, `Estudo ${oldStudy.number} excluído do sistema.`)
-    }
+    if (old) logAction('DELETE', 'Study', id, `Estudo ${old.number} excluído.`)
+  }
+
+  const addUser = (user: SystemUser) => {
+    setUsers((prev) => [...prev, user])
+    logAction('CREATE', 'User', user.id, `Usuário ${user.name} criado.`)
+  }
+  const updateUser = (user: SystemUser) => {
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+    logAction('UPDATE', 'User', user.id, `Usuário ${user.name} atualizado.`)
+  }
+  const deleteUser = (id: string) => {
+    const old = users.find((u) => u.id === id)
+    setUsers((prev) => prev.filter((u) => u.id !== id))
+    if (old) logAction('DELETE', 'User', id, `Usuário ${old.name} excluído.`)
   }
 
   return (
@@ -143,12 +177,16 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         facilities,
         studies,
         auditLogs,
+        users,
         currentUserRole,
         setCurrentUserRole,
         addFacility,
         addStudy,
         updateStudy,
         deleteStudy,
+        addUser,
+        updateUser,
+        deleteUser,
       }}
     >
       {children}
@@ -158,8 +196,6 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
 export default function useAppStore() {
   const context = useContext(AppStoreContext)
-  if (!context) {
-    throw new Error('useAppStore must be used within an AppStoreProvider')
-  }
+  if (!context) throw new Error('useAppStore must be used within an AppStoreProvider')
   return context
 }
