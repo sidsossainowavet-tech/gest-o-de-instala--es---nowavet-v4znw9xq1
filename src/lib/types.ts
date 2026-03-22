@@ -58,7 +58,7 @@ export type AuditLog = {
   userRole: UserRole
   userName?: string
   action: 'CREATE' | 'UPDATE' | 'DELETE'
-  entityType: 'Study' | 'Facility' | 'User'
+  entityType: 'Study' | 'Facility' | 'User' | 'Capacity'
   entityId: string
   details: string
   oldValue?: string
@@ -81,4 +81,11 @@ export type SystemUser = {
   role: UserRole
   schedule: AccessSchedule
   avatarUrl?: string
+}
+
+export type MonthlyCapacity = {
+  id: string
+  month: number
+  year: number
+  maxSlots: number
 }

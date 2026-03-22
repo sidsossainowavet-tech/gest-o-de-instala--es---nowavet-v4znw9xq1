@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { FileText, Download } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FileText, Download, CalendarDays } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -16,6 +16,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -26,9 +33,11 @@ import {
 import { toast } from 'sonner'
 
 export default function Reports() {
-  const { facilities, studies } = useAppStore()
+  const { facilities, studies, monthlyCapacities } = useAppStore()
+  const currentYear = new Date().getFullYear()
+  const [selectedYear, setSelectedYear] = useState<string>(currentYear.toString())
 
-  const chartData = useMemo(() => {
+  const facilityChartData = useMemo(() => {
     return facilities.map((f) => {
       const occupied = studies
         .filter((s) => s.status === 'Ativo' && s.facilityId === f.id)
@@ -41,9 +50,50 @@ export default function Reports() {
     })
   }, [facilities, studies])
 
+  const capacityChartData = useMemo(() => {
+    const year = parseInt(selectedYear)
+    const months = [
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ]
+
+    return months.map((monthName, idx) => {
+      const mNum = idx + 1
+      const config = monthlyCapacities.find((c) => c.month === mNum && c.year === year)
+      const maxSlots = config ? config.maxSlots : 0
+
+      const usedSlots = studies.filter((s) => {
+        if (!s.d0Date) return false
+        const d = new Date(s.d0Date)
+        return d.getMonth() + 1 === mNum && d.getFullYear() === year
+      }).length
+
+      return {
+        name: monthName,
+        'Atividades Agendadas': usedSlots,
+        'Capacidade Máxima': maxSlots,
+      }
+    })
+  }, [monthlyCapacities, studies, selectedYear])
+
   const chartConfig = {
     used: { label: 'Ocupado', color: 'hsl(var(--primary))' },
     free: { label: 'Disponível', color: 'hsl(var(--muted-foreground))' },
+  }
+
+  const capacityChartConfig = {
+    'Atividades Agendadas': { label: 'Agendados', color: 'hsl(var(--primary))' },
+    'Capacidade Máxima': { label: 'Capacidade', color: 'hsl(var(--secondary))' },
   }
 
   const activeStudies = studies.filter((s) => s.status === 'Ativo')
@@ -67,6 +117,58 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        <Card className="col-span-full">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle className="flex items-center">
+                <CalendarDays className="mr-2 h-5 w-5 text-primary" /> Planejamento de Capacidade
+              </CardTitle>
+              <CardDescription>
+                Relação entre capacidade máxima de estudos vs estudos agendados.
+              </CardDescription>
+            </div>
+            <div className="w-32">
+              <Select value={selectedYear} onValueChange={setSelectedYear}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Ano" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={(currentYear - 1).toString()}>{currentYear - 1}</SelectItem>
+                  <SelectItem value={currentYear.toString()}>{currentYear}</SelectItem>
+                  <SelectItem value={(currentYear + 1).toString()}>{currentYear + 1}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={capacityChartConfig} className="h-[300px] w-full">
+              <BarChart
+                data={capacityChartData}
+                margin={{ top: 20, right: 0, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                <YAxis tickLine={false} axisLine={false} />
+                <RechartsTooltip content={<ChartTooltipContent />} />
+                <Legend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="Atividades Agendadas"
+                  fill="var(--color-Atividades Agendadas)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={40}
+                />
+                <Bar
+                  dataKey="Capacidade Máxima"
+                  fill="var(--color-Capacidade Máxima)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={40}
+                  opacity={0.5}
+                />
+              </BarChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
         <Card className="col-span-full md:col-span-2">
           <CardHeader>
             <CardTitle>Taxa de Utilização das Instalações</CardTitle>
@@ -76,7 +178,10 @@ export default function Reports() {
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-[350px] w-full">
-              <BarChart data={chartData} margin={{ top: 20, right: 0, left: -20, bottom: 0 }}>
+              <BarChart
+                data={facilityChartData}
+                margin={{ top: 20, right: 0, left: -20, bottom: 0 }}
+              >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="name" tickLine={false} axisLine={false} />
                 <YAxis tickLine={false} axisLine={false} />

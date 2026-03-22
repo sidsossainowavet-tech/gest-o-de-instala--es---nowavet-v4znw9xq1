@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -29,6 +29,9 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { UploadCloud, X } from 'lucide-react'
+import { toast } from 'sonner'
 
 const DAYS = [
   { id: 1, label: 'Seg' },
@@ -46,6 +49,7 @@ const formSchema = z
     email: z.string().min(1, 'O Email é obrigatório').email('Formato de email inválido'),
     phone: z.string().min(1, 'O WhatsApp / Telefone é obrigatório'),
     password: z.string().optional(),
+    avatarUrl: z.string().optional(),
     role: z.enum(['Manager', 'Researcher', 'Intern', 'Technician', 'Viewer']),
     schedule: z.object({
       isRestricted: z.boolean(),
@@ -83,6 +87,8 @@ interface Props {
 }
 
 export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+
   const form = useForm<UserFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -90,6 +96,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
       email: '',
       phone: '',
       password: '',
+      avatarUrl: '',
       role: 'Viewer',
       schedule: {
         isRestricted: false,
@@ -104,13 +111,16 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
 
   useEffect(() => {
     if (open) {
-      if (user) form.reset({ ...user, password: '' })
-      else
+      if (user) {
+        form.reset({ ...user, password: '' })
+        setAvatarPreview(user.avatarUrl || null)
+      } else {
         form.reset({
           name: '',
           email: '',
           phone: '',
           password: '',
+          avatarUrl: '',
           role: 'Viewer',
           schedule: {
             isRestricted: false,
@@ -119,8 +129,33 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
             endTime: '18:00',
           },
         })
+        setAvatarPreview(null)
+      }
     }
   }, [open, user, form])
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('O arquivo deve ter no máximo 2MB.')
+      return
+    }
+
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      toast.error('Apenas arquivos JPG ou PNG são suportados.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const base64 = event.target?.result as string
+      setAvatarPreview(base64)
+      form.setValue('avatarUrl', base64)
+    }
+    reader.readAsDataURL(file)
+  }
 
   const onSubmit = (data: UserFormValues) => {
     if (!user && (!data.password || data.password.length < 8)) {
@@ -140,14 +175,59 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
     onSave(data)
   }
 
+  const getInitials = (name: string) =>
+    name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{user ? 'Editar Usuário' : 'Novo Usuário'}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <div className="flex flex-col items-center gap-4 py-4 border rounded-lg bg-slate-50/50">
+              <Avatar className="h-20 w-20 shadow-sm border">
+                {avatarPreview && <AvatarImage src={avatarPreview} alt="Avatar Preview" />}
+                <AvatarFallback className="text-xl bg-primary/10 text-primary">
+                  {form.watch('name') ? getInitials(form.watch('name')) : '??'}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Input
+                    type="file"
+                    accept="image/png, image/jpeg"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    onChange={handleImageUpload}
+                  />
+                  <Button type="button" variant="outline" size="sm">
+                    <UploadCloud className="mr-2 h-4 w-4" /> Enviar Foto
+                  </Button>
+                </div>
+                {avatarPreview && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive"
+                    onClick={() => {
+                      setAvatarPreview(null)
+                      form.setValue('avatarUrl', '')
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              <p className="text-[10px] text-muted-foreground">JPG ou PNG. Max 2MB.</p>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -195,7 +275,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Senha {user && '(opcional para manter)'}</FormLabel>
+                    <FormLabel>Senha {user && '(opcional)'}</FormLabel>
                     <FormControl>
                       <Input type="password" placeholder="Mínimo 8 caracteres" {...field} />
                     </FormControl>

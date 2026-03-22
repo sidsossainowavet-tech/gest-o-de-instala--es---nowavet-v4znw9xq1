@@ -7,6 +7,7 @@ import Index from './pages/Index'
 import Facilities from './pages/Facilities'
 import Studies from './pages/Studies'
 import Reports from './pages/Reports'
+import CapacityPlanning from './pages/CapacityPlanning'
 import AuditLogs from './pages/AuditLogs'
 import Analytics from './pages/Analytics'
 import Settings from './pages/Settings'
@@ -35,6 +36,7 @@ const App = () => (
               <Route path="/instalacoes" element={<Facilities />} />
               <Route path="/estudos" element={<Studies />} />
               <Route path="/relatorios" element={<Reports />} />
+              <Route path="/capacidade" element={<CapacityPlanning />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/auditoria" element={<AuditLogs />} />
               <Route path="/usuarios" element={<Users />} />

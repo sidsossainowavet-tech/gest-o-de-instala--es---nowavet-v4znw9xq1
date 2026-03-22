@@ -9,10 +9,13 @@ import {
   PieChart,
   Settings,
   Users,
+  CalendarDays,
+  LogOut,
 } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -21,11 +24,20 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import useAppStore from '@/stores/useAppStore'
+
+const getInitials = (name: string) =>
+  name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase()
 
 export default function AppSidebar() {
   const location = useLocation()
-  const { currentUserRole } = useAppStore()
+  const { currentUserRole, currentUser, logout } = useAppStore()
 
   const items = [
     { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
@@ -36,6 +48,7 @@ export default function AppSidebar() {
   ]
 
   if (currentUserRole === 'Manager') {
+    items.push({ title: 'Capacidade Mensal', url: '/capacidade', icon: CalendarDays })
     items.push({ title: 'Usuários', url: '/usuarios', icon: Users })
     items.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
     items.push({ title: 'Configurações', url: '/settings', icon: Settings })
@@ -71,6 +84,34 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter className="border-t p-4">
+        {currentUser && (
+          <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <Avatar className="h-9 w-9 border border-border">
+                {currentUser.avatarUrl && (
+                  <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />
+                )}
+                <AvatarFallback className="bg-primary/10 text-primary font-medium">
+                  {getInitials(currentUser.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex flex-col truncate">
+                <span className="text-sm font-medium truncate">{currentUser.name}</span>
+                <span className="text-xs text-muted-foreground truncate">{currentUser.role}</span>
+              </div>
+            </div>
+            <button
+              onClick={logout}
+              className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+              title="Sair"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </SidebarFooter>
     </Sidebar>
   )
 }

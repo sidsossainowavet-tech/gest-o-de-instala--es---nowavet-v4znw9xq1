@@ -19,8 +19,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Progress } from '@/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -78,7 +79,7 @@ export function StudySheet({
   allStudies,
   onSave,
 }: StudySheetProps) {
-  const { currentUserRole, updateStudy, users } = useAppStore()
+  const { currentUserRole, updateStudy, users, monthlyCapacities } = useAppStore()
   const isIntern = currentUserRole === 'Intern'
 
   const [formData, setFormData] = useState<Partial<Study>>(emptyStudy)
@@ -113,6 +114,22 @@ export function StudySheet({
     [formData.facilityId, facilities],
   )
 
+  const capacityInfo = useMemo(() => {
+    if (!d0Date) return null
+    const month = d0Date.getMonth() + 1
+    const year = d0Date.getFullYear()
+
+    const config = monthlyCapacities.find((c) => c.month === month && c.year === year)
+    const usedSlots = allStudies.filter((s) => {
+      if (!s.d0Date || s.id === formData.id) return false
+      const sDate = new Date(s.d0Date)
+      return sDate.getMonth() + 1 === month && sDate.getFullYear() === year
+    }).length
+
+    if (!config) return { configured: false, used: usedSlots, max: 0 }
+    return { configured: true, used: usedSlots, max: config.maxSlots }
+  }, [d0Date, monthlyCapacities, allStudies, formData.id])
+
   const isScheduleSigned = !!formData.scheduleSignature
   const canEditSchedule = !isIntern && !isScheduleSigned
 
@@ -135,6 +152,16 @@ export function StudySheet({
         toast.error(
           `Conflito de Capacidade! ${selectedFacility.name} suporta apenas ${selectedFacility.capacity} animais.`,
         )
+        return
+      }
+    }
+
+    if (d0Date && capacityInfo?.configured && capacityInfo.used + 1 > capacityInfo.max) {
+      if (
+        !confirm(
+          `Aviso: O limite de atividades para este mês (${capacityInfo.max}) será excedido. Deseja continuar?`,
+        )
+      ) {
         return
       }
     }
@@ -209,11 +236,7 @@ export function StudySheet({
     const newMsg: ChatMessage = {
       id: Math.random().toString(36).substring(7),
       senderName:
-        currentUserRole === 'Manager'
-          ? 'Gerente Principal'
-          : currentUserRole === 'Researcher'
-            ? 'Pesquisador'
-            : 'Estagiário',
+        users.find((u) => u.id === useAppStore.getState().currentUser?.id)?.name || 'Usuário',
       senderRole: currentUserRole,
       text: chatInput,
       timestamp: new Date().toISOString(),
@@ -227,6 +250,14 @@ export function StudySheet({
       updateStudy(updatedStudy)
     }
   }
+
+  const getInitials = (name: string) =>
+    name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase()
 
   return (
     <>
@@ -280,7 +311,15 @@ export function StudySheet({
                   <SelectContent>
                     {users.map((u) => (
                       <SelectItem key={u.id} value={u.name}>
-                        {u.name}
+                        <div className="flex items-center gap-2">
+                          <Avatar className="h-6 w-6">
+                            {u.avatarUrl && <AvatarImage src={u.avatarUrl} />}
+                            <AvatarFallback className="text-[10px]">
+                              {getInitials(u.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          {u.name}
+                        </div>
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -397,11 +436,11 @@ export function StudySheet({
                     variant="outline"
                     size="sm"
                     onClick={() => {
+                      const user = users.find(
+                        (u) => u.id === useAppStore.getState().currentUser?.id,
+                      )
                       const signature: DigitalSignature = {
-                        signedBy:
-                          currentUserRole === 'Manager'
-                            ? 'Gerente Principal'
-                            : 'Pesquisador Responsável',
+                        signedBy: user?.name || 'Usuário Sistema',
                         role: currentUserRole,
                         timestamp: new Date().toISOString(),
                       }
@@ -415,8 +454,8 @@ export function StudySheet({
                 )}
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-4 items-end bg-accent/30 p-4 rounded-lg border border-accent">
-                <div className="space-y-2 flex-1">
+              <div className="flex flex-col sm:flex-row gap-4 items-start bg-accent/30 p-4 rounded-lg border border-accent">
+                <div className="space-y-2 flex-1 w-full">
                   <Label>Data Base (Dia 0)</Label>
                   <DatePicker
                     date={d0Date}
@@ -424,8 +463,31 @@ export function StudySheet({
                     className="w-full"
                     disabled={!canEditSchedule}
                   />
+                  {capacityInfo && (
+                    <div className="mt-3 bg-background p-3 rounded border text-sm">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-medium">
+                          Capacidade do Mês ({format(d0Date!, 'MM/yyyy')})
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {capacityInfo.configured
+                            ? `${capacityInfo.max - capacityInfo.used} vagas disponíveis`
+                            : 'Não configurada'}
+                        </span>
+                      </div>
+                      {capacityInfo.configured && (
+                        <Progress
+                          value={Math.min((capacityInfo.used / capacityInfo.max) * 100, 100)}
+                          className={`h-2 mt-2 ${capacityInfo.used >= capacityInfo.max ? '[&>div]:bg-destructive' : ''}`}
+                        />
+                      )}
+                      <p className="text-xs text-muted-foreground mt-2">
+                        {capacityInfo.used} estudos já agendados para este mês.
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap gap-2 w-full sm:w-auto mt-6">
                   <Button
                     variant="outline"
                     onClick={() => setImportOpen(true)}
@@ -606,11 +668,11 @@ export function StudySheet({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => {
+                                  const user = users.find(
+                                    (u) => u.id === useAppStore.getState().currentUser?.id,
+                                  )
                                   const signature: DigitalSignature = {
-                                    signedBy:
-                                      currentUserRole === 'Manager'
-                                        ? 'Gerente Principal'
-                                        : 'Pesquisador Responsável',
+                                    signedBy: user?.name || 'Usuário Sistema',
                                     role: currentUserRole,
                                     timestamp: new Date().toISOString(),
                                   }
@@ -661,33 +723,37 @@ export function StudySheet({
                       Nenhuma mensagem nesta discussão.
                     </div>
                   ) : (
-                    formData.chatMessages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex gap-3 ${msg.senderRole === currentUserRole ? 'flex-row-reverse' : 'flex-row'}`}
-                      >
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
-                            {msg.senderName.substring(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
+                    formData.chatMessages.map((msg) => {
+                      const user = users.find((u) => u.name === msg.senderName)
+                      return (
                         <div
-                          className={`flex flex-col ${msg.senderRole === currentUserRole ? 'items-end' : 'items-start'} max-w-[70%]`}
+                          key={msg.id}
+                          className={`flex gap-3 ${msg.senderRole === currentUserRole ? 'flex-row-reverse' : 'flex-row'}`}
                         >
-                          <div className="flex items-baseline gap-2 mb-1">
-                            <span className="text-xs font-medium">{msg.senderName}</span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {format(new Date(msg.timestamp), 'HH:mm')}
-                            </span>
-                          </div>
+                          <Avatar className="h-8 w-8">
+                            {user?.avatarUrl && <AvatarImage src={user.avatarUrl} />}
+                            <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
+                              {getInitials(msg.senderName)}
+                            </AvatarFallback>
+                          </Avatar>
                           <div
-                            className={`text-sm p-3 rounded-lg shadow-sm ${msg.senderRole === currentUserRole ? 'bg-primary text-primary-foreground rounded-tr-none' : 'bg-background border rounded-tl-none'}`}
+                            className={`flex flex-col ${msg.senderRole === currentUserRole ? 'items-end' : 'items-start'} max-w-[70%]`}
                           >
-                            {msg.text}
+                            <div className="flex items-baseline gap-2 mb-1">
+                              <span className="text-xs font-medium">{msg.senderName}</span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {format(new Date(msg.timestamp), 'HH:mm')}
+                              </span>
+                            </div>
+                            <div
+                              className={`text-sm p-3 rounded-lg shadow-sm ${msg.senderRole === currentUserRole ? 'bg-primary text-primary-foreground rounded-tr-none' : 'bg-background border rounded-tl-none'}`}
+                            >
+                              {msg.text}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))
+                      )
+                    })
                   )}
                 </div>
               </ScrollArea>

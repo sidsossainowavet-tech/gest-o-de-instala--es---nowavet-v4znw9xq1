@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { Facility, Study, AuditLog, UserRole, SystemUser } from '@/lib/types'
+import { Facility, Study, AuditLog, UserRole, SystemUser, MonthlyCapacity } from '@/lib/types'
 
 interface AppStoreContextType {
   facilities: Facility[]
   studies: Study[]
   auditLogs: AuditLog[]
   users: SystemUser[]
+  monthlyCapacities: MonthlyCapacity[]
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
   isAuthenticated: boolean
@@ -21,6 +22,7 @@ interface AppStoreContextType {
   addUser: (user: SystemUser) => void
   updateUser: (user: SystemUser) => void
   deleteUser: (id: string) => void
+  setMonthlyCapacity: (capacity: MonthlyCapacity) => void
 }
 
 const INITIAL_FACILITIES: Facility[] = [
@@ -87,26 +89,11 @@ const INITIAL_USERS: SystemUser[] = [
     },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=2',
   },
-  {
-    id: 'u3',
-    name: 'Dra. Ana Silva',
-    email: 'ana@vetclinical.com',
-    phone: '+55 11 97777-7777',
-    password: 'admin123',
-    role: 'Researcher',
-    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
-    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=3',
-  },
-  {
-    id: 'u4',
-    name: 'Dr. Carlos Mendes',
-    email: 'carlos@vetclinical.com',
-    phone: '+55 11 96666-6666',
-    password: 'admin123',
-    role: 'Researcher',
-    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
-    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=4',
-  },
+]
+
+const INITIAL_CAPACITIES: MonthlyCapacity[] = [
+  { id: 'c1', month: new Date().getMonth() + 1, year: new Date().getFullYear(), maxSlots: 5 },
+  { id: 'c2', month: new Date().getMonth() + 2, year: new Date().getFullYear(), maxSlots: 8 },
 ]
 
 const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined)
@@ -116,6 +103,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
 
+  const [monthlyCapacities, setMonthlyCapacities] = useState<MonthlyCapacity[]>(() => {
+    const stored = localStorage.getItem('vetclinical_capacities')
+    return stored ? JSON.parse(stored) : INITIAL_CAPACITIES
+  })
+
   const [users, setUsers] = useState<SystemUser[]>(() => {
     const stored = localStorage.getItem('vetclinical_users')
     return stored ? JSON.parse(stored) : INITIAL_USERS
@@ -124,6 +116,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     localStorage.setItem('vetclinical_users', JSON.stringify(users))
   }, [users])
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_capacities', JSON.stringify(monthlyCapacities))
+  }, [monthlyCapacities])
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem('vetclinical_auth') === 'true'
@@ -192,35 +188,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
-    logAction(
-      'CREATE',
-      'Facility',
-      facility.id,
-      `Instalação ${facility.name} criada.`,
-      undefined,
-      JSON.stringify({
-        capacity: facility.capacity,
-        isUnderMaintenance: facility.isUnderMaintenance,
-      }),
-    )
+    logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
   }
 
   const updateFacility = (facility: Facility) => {
-    const old = facilities.find((f) => f.id === facility.id)
     setFacilities((prev) => prev.map((f) => (f.id === facility.id ? facility : f)))
-    logAction(
-      'UPDATE',
-      'Facility',
-      facility.id,
-      `Instalação ${facility.name} atualizada.`,
-      old
-        ? JSON.stringify({ capacity: old.capacity, isUnderMaintenance: !!old.isUnderMaintenance })
-        : undefined,
-      JSON.stringify({
-        capacity: facility.capacity,
-        isUnderMaintenance: !!facility.isUnderMaintenance,
-      }),
-    )
+    logAction('UPDATE', 'Facility', facility.id, `Instalação ${facility.name} atualizada.`)
   }
 
   const deleteFacility = (id: string) => {
@@ -231,27 +204,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
-    logAction(
-      'CREATE',
-      'Study',
-      study.id,
-      `Estudo ${study.number} criado.`,
-      undefined,
-      JSON.stringify({ status: study.status, animals: study.animalsTotal }),
-    )
+    logAction('CREATE', 'Study', study.id, `Estudo ${study.number} criado.`)
   }
 
   const updateStudy = (study: Study) => {
-    const old = studies.find((s) => s.id === study.id)
     setStudies((prev) => prev.map((s) => (s.id === study.id ? study : s)))
-    logAction(
-      'UPDATE',
-      'Study',
-      study.id,
-      `Estudo ${study.number} atualizado.`,
-      old ? JSON.stringify({ status: old.status }) : undefined,
-      JSON.stringify({ status: study.status }),
-    )
+    logAction('UPDATE', 'Study', study.id, `Estudo ${study.number} atualizado.`)
   }
 
   const deleteStudy = (id: string) => {
@@ -267,6 +225,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const updateUser = (user: SystemUser) => {
     setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+    if (currentUser?.id === user.id) {
+      setCurrentUser(user)
+      localStorage.setItem('vetclinical_user', JSON.stringify(user))
+    }
     logAction('UPDATE', 'User', user.id, `Usuário ${user.name} atualizado.`)
   }
 
@@ -276,6 +238,29 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     if (old) logAction('DELETE', 'User', id, `Usuário ${old.name} excluído.`)
   }
 
+  const setMonthlyCapacity = (capacity: MonthlyCapacity) => {
+    setMonthlyCapacities((prev) => {
+      const existing = prev.find((c) => c.month === capacity.month && c.year === capacity.year)
+      if (existing) {
+        logAction(
+          'UPDATE',
+          'Capacity',
+          existing.id,
+          `Capacidade de ${capacity.month}/${capacity.year} alterada para ${capacity.maxSlots}.`,
+        )
+        return prev.map((c) => (c.id === existing.id ? { ...capacity, id: existing.id } : c))
+      }
+      const newCapacity = { ...capacity, id: Math.random().toString(36).substring(7) }
+      logAction(
+        'CREATE',
+        'Capacity',
+        newCapacity.id,
+        `Capacidade de ${capacity.month}/${capacity.year} definida como ${capacity.maxSlots}.`,
+      )
+      return [...prev, newCapacity]
+    })
+  }
+
   return (
     <AppStoreContext.Provider
       value={{
@@ -283,6 +268,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         studies,
         auditLogs,
         users,
+        monthlyCapacities,
         currentUserRole,
         setCurrentUserRole,
         isAuthenticated,
@@ -298,6 +284,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         addUser,
         updateUser,
         deleteUser,
+        setMonthlyCapacity,
       }}
     >
       {children}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Edit2, Trash2, Clock } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { toast } from 'sonner'
 import useAppStore from '@/stores/useAppStore'
 import { SystemUser } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -14,12 +14,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { UserFormDialog } from './UserFormDialog'
 import { cn } from '@/lib/utils'
 
 export function UserManagement() {
   const { users, addUser, updateUser, deleteUser } = useAppStore()
-  const { toast } = useToast()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null)
 
@@ -36,20 +36,13 @@ export function UserManagement() {
   const handleDelete = (id: string) => {
     if (confirm('Tem certeza que deseja excluir este usuário?')) {
       deleteUser(id)
-      toast({
-        title: 'Usuário removido',
-        description: 'O usuário foi removido com sucesso.',
-      })
+      toast.success('Usuário removido com sucesso.')
     }
   }
 
   const handleSave = (data: any) => {
     if (!editingUser && users.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
-      toast({
-        variant: 'destructive',
-        title: 'Erro no cadastro',
-        description: 'Já existe um usuário com este email.',
-      })
+      toast.error('Já existe um usuário com este email.')
       return
     }
 
@@ -59,20 +52,13 @@ export function UserManagement() {
         (u) => u.id !== editingUser.id && u.email.toLowerCase() === data.email.toLowerCase(),
       )
     ) {
-      toast({
-        variant: 'destructive',
-        title: 'Erro na atualização',
-        description: 'Já existe um usuário com este email.',
-      })
+      toast.error('Já existe um usuário com este email.')
       return
     }
 
     const payload: SystemUser = {
       id: editingUser ? editingUser.id : Math.random().toString(36).substring(7),
       ...data,
-      avatarUrl:
-        editingUser?.avatarUrl ||
-        `https://img.usecurling.com/ppl/thumbnail?seed=${Math.floor(Math.random() * 100)}`,
     }
 
     if (editingUser && !data.password) {
@@ -81,16 +67,10 @@ export function UserManagement() {
 
     if (editingUser) {
       updateUser(payload)
-      toast({
-        title: 'Usuário atualizado com sucesso',
-        description: `Os dados de ${payload.name} foram salvos.`,
-      })
+      toast.success(`Os dados de ${payload.name} foram salvos.`)
     } else {
       addUser(payload)
-      toast({
-        title: 'Usuário criado com sucesso',
-        description: `${payload.name} já pode acessar o sistema.`,
-      })
+      toast.success(`${payload.name} já pode acessar o sistema.`)
     }
     setDialogOpen(false)
   }
@@ -125,6 +105,14 @@ export function UserManagement() {
     Technician: 'Técnico',
     Intern: 'Estagiário',
   }
+
+  const getInitials = (name: string) =>
+    name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .substring(0, 2)
+      .toUpperCase()
 
   return (
     <Card>
@@ -163,13 +151,23 @@ export function UserManagement() {
                 return (
                   <TableRow key={user.id}>
                     <TableCell>
-                      <div className="font-medium text-slate-900 dark:text-slate-100">
-                        {user.name}
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-10 w-10 border border-border">
+                          {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={user.name} />}
+                          <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
+                            {getInitials(user.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
+                            {user.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground">{user.email}</div>
+                          {user.phone && (
+                            <div className="text-[10px] text-emerald-600 mt-0.5">{user.phone}</div>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">{user.email}</div>
-                      {user.phone && (
-                        <div className="text-[10px] text-emerald-600 mt-0.5">{user.phone}</div>
-                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="bg-slate-50 font-medium">
