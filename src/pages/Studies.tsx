@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
+import { validateFacilityCapacityForPeriod } from '@/lib/facility-utils'
 
 export default function Studies() {
   const {
@@ -75,6 +76,26 @@ export default function Studies() {
   }
 
   const handleApprove = (study: Study) => {
+    if (study.startDate && study.facilityId) {
+      const facility = facilities.find((f) => f.id === study.facilityId)
+      if (facility) {
+        const validation = validateFacilityCapacityForPeriod(
+          facility,
+          new Date(study.startDate),
+          study.endDate ? new Date(study.endDate) : new Date(study.startDate),
+          studies,
+          study.id,
+          study.allocatedSlots || 0,
+        )
+        if (!validation.isValid) {
+          toast.error(
+            `Aprovação bloqueada: O cronograma não pode ser aprovado por falta de vagas na instalação. Limite excedido em ${format(validation.overbookedDate!, 'dd/MM/yyyy')}.`,
+          )
+          return
+        }
+      }
+    }
+
     updateStudy({ ...study, status: 'Planejado' })
     toast.success(
       `Estudo ${study.number || study.contractCode || study.ceua} aprovado com sucesso! Agora ele pode ser alocado.`,

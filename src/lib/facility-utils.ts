@@ -24,6 +24,70 @@ export function isStudyActiveOrQuarantined(study: Study): boolean {
   return isStudyActiveOnDate(study, new Date())
 }
 
+export function validateFacilityCapacityForPeriod(
+  facility: Facility,
+  startDate: Date,
+  endDate: Date,
+  allStudies: Study[],
+  currentStudyId?: string,
+  slotsToAllocate: number = 0,
+) {
+  if (facility.isUnderMaintenance) {
+    return {
+      isValid: false,
+      maxCapacity: 0,
+      peakOccupancy: slotsToAllocate,
+      overbookedDate: startDate,
+    }
+  }
+
+  const start = new Date(startDate)
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(endDate)
+  end.setHours(23, 59, 59, 999)
+
+  const relevantStudies = allStudies.filter(
+    (s) =>
+      s.facilityId === facility.id &&
+      s.id !== currentStudyId &&
+      s.status !== 'Rejeitado' &&
+      s.status !== 'Pendente',
+  )
+
+  let currentDate = new Date(start)
+  let peakOccupancy = 0
+  let overbookedDate: Date | null = null
+
+  let iterations = 0
+  while (currentDate <= end && iterations < 3650) {
+    // Max 10 years safety bound
+    let dailyOccupied = 0
+    for (const study of relevantStudies) {
+      if (isStudyActiveOnDate(study, currentDate)) {
+        dailyOccupied += study.allocatedSlots || 0
+      }
+    }
+
+    if (dailyOccupied + slotsToAllocate > facility.capacity) {
+      return {
+        isValid: false,
+        maxCapacity: facility.capacity,
+        peakOccupancy: dailyOccupied + slotsToAllocate,
+        overbookedDate: new Date(currentDate),
+      }
+    }
+
+    if (dailyOccupied + slotsToAllocate > peakOccupancy) {
+      peakOccupancy = dailyOccupied + slotsToAllocate
+    }
+
+    currentDate.setDate(currentDate.getDate() + 1)
+    iterations++
+  }
+
+  return { isValid: true, maxCapacity: facility.capacity, peakOccupancy, overbookedDate: null }
+}
+
 export function getFacilityOccupancy(
   facilityId: string,
   studies: Study[],

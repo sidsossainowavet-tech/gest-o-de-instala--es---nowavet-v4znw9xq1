@@ -6,6 +6,7 @@ import {
   Calendar as CalendarIcon,
   CheckCircle2,
   Trash2,
+  AlertCircle,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -19,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Progress } from '@/components/ui/progress'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Select,
   SelectContent,
@@ -44,7 +46,7 @@ import {
   SheetDescription,
   SheetFooter,
 } from '@/components/ui/sheet'
-import { isStudyActiveOnDate } from '@/lib/facility-utils'
+import { isStudyActiveOnDate, validateFacilityCapacityForPeriod } from '@/lib/facility-utils'
 
 interface StudySheetProps {
   open: boolean
@@ -100,22 +102,32 @@ export function StudySheet({
     }
   }, [study, open])
 
-  const currentOccupied = useMemo(() => {
-    if (!formData.facilityId || !startDate) return 0
-    return allStudies
-      .filter(
-        (s) =>
-          s.facilityId === formData.facilityId &&
-          s.id !== formData.id &&
-          isStudyActiveOnDate(s, startDate),
-      )
-      .reduce((acc, s) => acc + (s.allocatedSlots || 0), 0)
-  }, [formData.facilityId, formData.id, allStudies, startDate])
-
   const selectedFacility = useMemo(
     () => facilities.find((f) => f.id === formData.facilityId),
     [formData.facilityId, facilities],
   )
+
+  const capacityValidation = useMemo(() => {
+    if (!startDate || !selectedFacility)
+      return { isValid: true, maxCapacity: 0, peakOccupancy: 0, overbookedDate: null }
+
+    const checkEndDate = endDate || startDate
+
+    return validateFacilityCapacityForPeriod(
+      selectedFacility,
+      startDate,
+      checkEndDate,
+      allStudies,
+      formData.id,
+      Number(formData.allocatedSlots) || 0,
+    )
+  }, [startDate, endDate, selectedFacility, allStudies, formData.id, formData.allocatedSlots])
+
+  useEffect(() => {
+    if (!capacityValidation.isValid && formData.isScheduleApproved) {
+      setFormData((prev) => ({ ...prev, isScheduleApproved: false }))
+    }
+  }, [capacityValidation.isValid, formData.isScheduleApproved])
 
   const capacityInfo = useMemo(() => {
     if (!startDate) return null
@@ -177,13 +189,18 @@ export function StudySheet({
       newConclusionDate = null
     }
 
-    if (['Ativo', 'Concluído'].includes(formData.status || '') && selectedFacility && startDate) {
-      const willOccupy = true
-      if (willOccupy && currentOccupied + totalAllocated > selectedFacility.capacity) {
-        toast.warning(
-          `Aviso de Capacidade: A instalação pode não ter ${totalAllocated} vagas livres na data de início selecionada. Limite: ${selectedFacility.capacity}.`,
-        )
-      }
+    if (formData.isScheduleApproved && !capacityValidation.isValid) {
+      toast.error(
+        'O cronograma não pode ser salvo/aprovado: falta de vagas disponíveis na instalação selecionada para as datas informadas.',
+      )
+      return
+    }
+
+    if (['Planejado', 'Ativo'].includes(formData.status || '') && !capacityValidation.isValid) {
+      toast.error(
+        'O status não pode ser alterado para Planejado/Ativo: falta de vagas disponíveis na instalação selecionada para as datas informadas.',
+      )
+      return
     }
 
     if (startDate && capacityInfo?.configured && capacityInfo.used + 1 > capacityInfo.max) {
@@ -429,29 +446,66 @@ export function StudySheet({
           </TabsContent>
 
           <TabsContent value="cronograma" className="space-y-6 pt-4">
-            <div className="flex items-center justify-between bg-muted/50 p-4 rounded-lg border">
-              <div>
-                <h4 className="font-medium text-sm">Validação do Cronograma</h4>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Confirme as datas de início e término do estudo.
-                </p>
-              </div>
-              {formData.isScheduleApproved ? (
-                <Badge className="bg-emerald-500 hover:bg-emerald-600 border-emerald-600 text-white">
-                  <ShieldCheck className="mr-1 h-3 w-3" /> Datas Aprovadas
-                </Badge>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setFormData((prev) => ({ ...prev, isScheduleApproved: true }))
-                    toast.success('Datas do cronograma aprovadas com sucesso.')
-                  }}
-                >
-                  <CheckCircle2 className="mr-2 h-4 w-4" /> Confirmar Datas
-                </Button>
+            <div className="flex flex-col gap-4">
+              {startDate && selectedFacility && !capacityValidation.isValid && (
+                <Alert variant="destructive" className="bg-red-50 border-red-200">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <AlertTitle className="text-red-800">
+                    Capacidade da Instalação Excedida
+                  </AlertTitle>
+                  <AlertDescription className="text-red-700 text-xs mt-1">
+                    O cronograma não pode ser criado/aprovado por falta de vagas na instalação{' '}
+                    <strong>{selectedFacility.name}</strong> para as datas selecionadas. O limite de{' '}
+                    {capacityValidation.maxCapacity} vagas será ultrapassado (atingindo{' '}
+                    {capacityValidation.peakOccupancy} vagas) na data{' '}
+                    {capacityValidation.overbookedDate
+                      ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+                      : ''}
+                    .
+                  </AlertDescription>
+                </Alert>
               )}
+
+              <div className="flex items-center justify-between bg-muted/50 p-4 rounded-lg border">
+                <div>
+                  <h4 className="font-medium text-sm">Validação do Cronograma</h4>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Confirme as datas de início e término do estudo.
+                  </p>
+                </div>
+                {formData.isScheduleApproved ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100"
+                    onClick={() => setFormData((prev) => ({ ...prev, isScheduleApproved: false }))}
+                  >
+                    <ShieldCheck className="mr-2 h-4 w-4" /> Aprovado
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!capacityValidation.isValid || !startDate}
+                    onClick={() => {
+                      if (!startDate) {
+                        toast.error('Selecione uma data de início antes de aprovar o cronograma.')
+                        return
+                      }
+                      if (!capacityValidation.isValid) {
+                        toast.error(
+                          'Capacidade excedida. Ajuste as vagas ou datas antes de aprovar.',
+                        )
+                        return
+                      }
+                      setFormData((prev) => ({ ...prev, isScheduleApproved: true }))
+                      toast.success('Datas do cronograma aprovadas com sucesso.')
+                    }}
+                  >
+                    <CheckCircle2 className="mr-2 h-4 w-4" /> Confirmar Datas
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-6 items-start bg-accent/30 p-6 rounded-lg border border-accent">
