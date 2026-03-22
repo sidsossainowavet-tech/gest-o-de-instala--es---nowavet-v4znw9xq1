@@ -8,8 +8,8 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 
 export default function Login() {
-  const [email, setEmail] = useState('admin@vetclinical.com')
-  const [password, setPassword] = useState('admin123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
   const { login, isAuthenticated } = useAppStore()
@@ -134,17 +134,6 @@ export default function Login() {
                 {isLoading ? 'Autenticando...' : 'Entrar no sistema'}
               </Button>
             </form>
-          </div>
-
-          <div className="text-center bg-muted/50 p-4 rounded-lg border border-border/50 text-sm text-muted-foreground">
-            <p className="font-medium text-slate-700 dark:text-slate-300 mb-2">
-              Acesso de Demonstração
-            </p>
-            <div className="flex flex-col space-y-1">
-              <code>admin@vetclinical.com</code>
-              <code>joao@vetclinical.com</code>
-              <code className="text-xs mt-2 text-muted-foreground">Senha: admin123</code>
-            </div>
           </div>
         </div>
       </div>
