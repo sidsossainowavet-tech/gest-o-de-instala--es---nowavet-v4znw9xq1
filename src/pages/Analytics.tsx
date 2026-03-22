@@ -44,10 +44,6 @@ export default function Analytics() {
     (currentYear - 1).toString(),
   ])
 
-  if (!hasPermission('accessSeasonality')) {
-    return <Navigate to="/" replace />
-  }
-
   const chartData = useMemo(() => {
     const months = period === '3m' ? 3 : period === '12m' ? 12 : 6
     const data = []
@@ -139,6 +135,10 @@ export default function Analytics() {
 
   const handleExportPDF = () => {
     window.print()
+  }
+
+  if (!hasPermission('accessSeasonality')) {
+    return <Navigate to="/" replace />
   }
 
   return (
