@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react'
 import { Edit2 } from 'lucide-react'
 import { toast } from 'sonner'
 import useAppStore from '@/stores/useAppStore'
-import { MonthlyCapacity } from '@/lib/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,15 +33,6 @@ export default function CapacityPlanning() {
     maxSlots: number
   } | null>(null)
 
-  if (currentUserRole !== 'Manager') {
-    return (
-      <div className="p-8 text-center text-muted-foreground">
-        Acesso negado. Apenas Administradores podem visualizar e gerenciar o planejamento de
-        capacidade.
-      </div>
-    )
-  }
-
   const next12Months = useMemo(() => {
     return Array.from({ length: 12 }).map((_, i) => {
       const d = new Date()
@@ -68,6 +58,15 @@ export default function CapacityPlanning() {
       }
     })
   }, [monthlyCapacities, studies])
+
+  if (currentUserRole !== 'Manager') {
+    return (
+      <div className="p-8 text-center text-muted-foreground">
+        Acesso negado. Apenas Administradores podem visualizar e gerenciar o planejamento de
+        capacidade.
+      </div>
+    )
+  }
 
   const handleEdit = (month: number, year: number, maxSlots: number) => {
     setEditingItem({ month, year, maxSlots })
