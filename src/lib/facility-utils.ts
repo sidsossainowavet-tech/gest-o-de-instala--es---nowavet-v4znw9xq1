@@ -20,6 +20,10 @@ export function isStudyActiveOnDate(study: Study, date: Date = new Date()): bool
   return date >= start && date <= quarantinedEnd
 }
 
+export function isStudyActiveOrQuarantined(study: Study): boolean {
+  return isStudyActiveOnDate(study, new Date())
+}
+
 export function getFacilityOccupancy(
   facilityId: string,
   studies: Study[],
