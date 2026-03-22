@@ -29,8 +29,8 @@ import { Button } from '@/components/ui/button'
 import { Download } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
 import { GanttChart } from '@/components/GanttChart'
-import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
-import { format } from 'date-fns'
+import { format, addDays, isBefore, isAfter, startOfMonth, endOfMonth } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 import { Navigate } from 'react-router-dom'
 
 export default function Analytics() {
@@ -45,13 +45,15 @@ export default function Analytics() {
   ])
 
   const chartData = useMemo(() => {
-    const months = period === '3m' ? 3 : period === '12m' ? 12 : 6
+    const monthsCount = period === '3m' ? 3 : period === '12m' ? 12 : 6
     const data = []
     const now = new Date()
 
-    for (let i = months - 1; i >= 0; i--) {
+    for (let i = monthsCount - 1; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      const monthName = d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
+      const monthStart = startOfMonth(d)
+      const monthEnd = endOfMonth(d)
+      const monthName = format(d, 'MMM/yy', { locale: ptBR })
 
       let capacity = 0
       let occupancy = 0
@@ -59,12 +61,29 @@ export default function Analytics() {
       facilities.forEach((f) => {
         if (selectedFacility === 'all' || selectedFacility === f.id) {
           capacity += f.isUnderMaintenance ? 0 : f.capacity
-          const randomFactor = i === 0 ? 1 : 0.6 + Math.random() * 0.4
-          const currentOccupied = studies
-            .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
-            .reduce((acc, s) => acc + s.animalsTotal, 0)
 
-          occupancy += i === 0 ? currentOccupied : Math.round(currentOccupied * randomFactor)
+          const currentOccupied = studies
+            .filter((s) => {
+              if (s.facilityId !== f.id) return false
+              if (s.status === 'Rejeitado' || s.status === 'Pendente') return false
+              if (!s.startDate) return false
+
+              const start = new Date(s.startDate)
+              start.setHours(0, 0, 0, 0)
+
+              let end = s.endDate ? new Date(s.endDate) : addDays(start, 30)
+              if (s.status === 'Concluído' && s.conclusionDate) {
+                end = new Date(s.conclusionDate)
+              }
+              end.setHours(23, 59, 59, 999)
+
+              const quarantinedEnd = addDays(end, 5)
+
+              return isBefore(start, monthEnd) && isAfter(quarantinedEnd, monthStart)
+            })
+            .reduce((acc, s) => acc + (s.allocatedSlots || s.animalsTotal || 0), 0)
+
+          occupancy += currentOccupied
         }
       })
 
@@ -78,7 +97,7 @@ export default function Analytics() {
   }, [facilities, studies, period, selectedFacility])
 
   const seasonalityData = useMemo(() => {
-    const months = [
+    const monthsList = [
       'Jan',
       'Fev',
       'Mar',
@@ -92,30 +111,42 @@ export default function Analytics() {
       'Nov',
       'Dez',
     ]
-    return months.map((m, idx) => {
+
+    return monthsList.map((m, idx) => {
       const row: any = { name: m }
+
       selectedYears.forEach((yearStr) => {
         const year = parseInt(yearStr)
         let occupied = 0
 
         studies.forEach((s) => {
-          if (s.d0Date) {
-            const d0 = new Date(s.d0Date)
-            if (d0.getFullYear() === year && d0.getMonth() === idx) {
-              occupied += s.animalsTotal
-            }
+          if (selectedFacility !== 'all' && s.facilityId !== selectedFacility) return
+          if (s.status === 'Rejeitado' || s.status === 'Pendente') return
+          if (!s.startDate) return
+
+          const start = new Date(s.startDate)
+          start.setHours(0, 0, 0, 0)
+
+          let end = s.endDate ? new Date(s.endDate) : addDays(start, 30)
+          if (s.status === 'Concluído' && s.conclusionDate) {
+            end = new Date(s.conclusionDate)
+          }
+          const quarantinedEnd = addDays(end, 5)
+
+          const monthStart = new Date(year, idx, 1)
+          const monthEnd = new Date(year, idx + 1, 0, 23, 59, 59)
+
+          if (isBefore(start, monthEnd) && isAfter(quarantinedEnd, monthStart)) {
+            occupied += s.allocatedSlots || s.animalsTotal || 0
           }
         })
 
-        if (occupied === 0) {
-          const seed = year * 100 + idx
-          occupied = Math.floor(20 + (Math.sin(seed) + 1) * 30)
-        }
         row[yearStr] = occupied
       })
+
       return row
     })
-  }, [selectedYears, studies])
+  }, [selectedYears, studies, selectedFacility])
 
   const chartConfig = {
     Ocupação: { label: 'Ocupação', color: 'hsl(var(--primary))' },
@@ -128,6 +159,7 @@ export default function Analytics() {
     'hsl(var(--chart-3))',
     'hsl(var(--chart-4))',
   ]
+
   const seasonalityConfig = selectedYears.reduce((acc, year, i) => {
     acc[year] = { label: year, color: yearColors[i % yearColors.length] }
     return acc
@@ -203,11 +235,11 @@ export default function Analytics() {
               </Select>
 
               <Select value={selectedFacility} onValueChange={setSelectedFacility}>
-                <SelectTrigger className="w-full sm:w-[180px]">
-                  <SelectValue placeholder="Instalação" />
+                <SelectTrigger className="w-full sm:w-[220px]">
+                  <SelectValue placeholder="Estrutura Física" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todas Instalações</SelectItem>
+                  <SelectItem value="all">Todas as Instalações (Todos)</SelectItem>
                   {facilities.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.name}

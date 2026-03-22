@@ -74,11 +74,11 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
           </Select>
 
           <Select value={facilityFilter} onValueChange={setFacilityFilter}>
-            <SelectTrigger className="w-full sm:w-[180px]">
-              <SelectValue placeholder="Instalação" />
+            <SelectTrigger className="w-full sm:w-[220px]">
+              <SelectValue placeholder="Estrutura Física" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas Instalações</SelectItem>
+              <SelectItem value="all">Todas as Instalações (Todos)</SelectItem>
               {facilities.map((f) => (
                 <SelectItem key={f.id} value={f.id}>
                   {f.name}
@@ -158,14 +158,20 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
                             </div>
                           )}
                           {facilityStudies.map((study) => {
-                            const baseDate = study.d0Date
-                              ? new Date(study.d0Date)
-                              : new Date(Date.now() + 86400000 * 20)
-                            const offsets = study.milestones.map((m) => m.dayOffset)
-                            const min = offsets.length ? Math.min(...offsets) : 0
-                            const max = offsets.length ? Math.max(...offsets) : 30
-                            const start = new Date(baseDate.getTime() + min * 86400000)
-                            const end = new Date(baseDate.getTime() + max * 86400000)
+                            if (study.status === 'Rejeitado' || study.status === 'Pendente')
+                              return null
+
+                            const start = study.startDate
+                              ? new Date(study.startDate)
+                              : new Date(Date.now() + 86400000 * 5) // Fallback for display
+
+                            let end = study.endDate
+                              ? new Date(study.endDate)
+                              : new Date(start.getTime() + 86400000 * 30) // Fallback
+
+                            if (study.status === 'Concluído' && study.conclusionDate) {
+                              end = new Date(study.conclusionDate)
+                            }
 
                             const startMs = start.getTime() - startDate.getTime()
                             const endMs = end.getTime() - startDate.getTime()
@@ -191,7 +197,7 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
                                     style={{ marginLeft: `${leftP}%`, width: `${widthP}%` }}
                                   >
                                     <span className="truncate">
-                                      {study.number} ({study.animalsTotal}v)
+                                      {study.number} ({study.allocatedSlots || study.animalsTotal}v)
                                     </span>
                                   </div>
                                 </TooltipTrigger>
@@ -214,10 +220,10 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
                                     </p>
                                     <p>
                                       <span className="font-semibold text-muted-foreground">
-                                        Animais:
+                                        Vagas:
                                       </span>{' '}
-                                      {study.animalsTotal} /{' '}
-                                      {facility.isUnderMaintenance ? 0 : facility.capacity} vagas
+                                      {study.allocatedSlots || study.animalsTotal} /{' '}
+                                      {facility.isUnderMaintenance ? 0 : facility.capacity}
                                     </p>
                                     <p>
                                       <span className="font-semibold text-muted-foreground">

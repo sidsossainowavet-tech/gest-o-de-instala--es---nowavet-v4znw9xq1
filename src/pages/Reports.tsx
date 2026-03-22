@@ -40,12 +40,21 @@ export default function Reports() {
   const currentYear = new Date().getFullYear()
   const [selectedYear, setSelectedYear] = useState<string>(currentYear.toString())
   const [seasonalityYear, setSeasonalityYear] = useState<string>(currentYear.toString())
+  const [selectedFacility, setSelectedFacility] = useState<string>('all')
+
+  const filteredStudies = useMemo(() => {
+    if (selectedFacility === 'all') return studies
+    return studies.filter((s) => s.facilityId === selectedFacility)
+  }, [studies, selectedFacility])
 
   const facilityChartData = useMemo(() => {
-    return facilities.map((f) => {
-      const occupied = studies
+    const targetFacilities =
+      selectedFacility === 'all' ? facilities : facilities.filter((f) => f.id === selectedFacility)
+
+    return targetFacilities.map((f) => {
+      const occupied = filteredStudies
         .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
-        .reduce((acc, s) => acc + s.animalsTotal, 0)
+        .reduce((acc, s) => acc + (s.allocatedSlots || s.animalsTotal || 0), 0)
 
       const capacity = f.isUnderMaintenance ? 0 : f.capacity
       return {
@@ -54,7 +63,7 @@ export default function Reports() {
         free: Math.max(0, capacity - occupied),
       }
     })
-  }, [facilities, studies])
+  }, [facilities, filteredStudies, selectedFacility])
 
   const capacityChartData = useMemo(() => {
     const year = parseInt(selectedYear)
@@ -73,14 +82,27 @@ export default function Reports() {
       'Dez',
     ]
 
+    const targetFacility =
+      selectedFacility !== 'all' ? facilities.find((f) => f.id === selectedFacility) : null
+
     return months.map((monthName, idx) => {
       const mNum = idx + 1
       const config = monthlyCapacities.find((c) => c.month === mNum && c.year === year)
-      const maxSlots = config ? config.maxSlots : 0
 
-      const usedSlots = studies.filter((s) => {
-        if (!s.d0Date) return false
-        const d = new Date(s.d0Date)
+      const maxSlots =
+        selectedFacility === 'all'
+          ? config
+            ? config.maxSlots
+            : 0
+          : targetFacility
+            ? targetFacility.isUnderMaintenance
+              ? 0
+              : targetFacility.capacity
+            : 0
+
+      const usedSlots = filteredStudies.filter((s) => {
+        if (!s.startDate) return false
+        const d = new Date(s.startDate)
         return d.getMonth() + 1 === mNum && d.getFullYear() === year
       }).length
 
@@ -90,7 +112,7 @@ export default function Reports() {
         'Capacidade Máxima': maxSlots,
       }
     })
-  }, [monthlyCapacities, studies, selectedYear])
+  }, [monthlyCapacities, filteredStudies, selectedYear, selectedFacility, facilities])
 
   const seasonalityChartData = useMemo(() => {
     const year = parseInt(seasonalityYear)
@@ -112,23 +134,26 @@ export default function Reports() {
     return months.map((monthName, idx) => {
       let usedSlots = 0
 
-      studies.forEach((s) => {
-        if (!s.d0Date) return
-        const studyStart = new Date(s.d0Date)
-        let studyEnd = studyStart
+      filteredStudies.forEach((s) => {
+        if (s.status === 'Rejeitado' || s.status === 'Pendente') return
+        if (!s.startDate) return
+
+        const studyStart = new Date(s.startDate)
+        studyStart.setHours(0, 0, 0, 0)
+
+        let studyEnd = s.endDate ? new Date(s.endDate) : addDays(studyStart, 30)
+
         if (s.status === 'Concluído' && s.conclusionDate) {
-          studyEnd = addDays(new Date(s.conclusionDate), 5)
-        } else {
-          const maxOffset =
-            s.milestones?.length > 0 ? Math.max(...s.milestones.map((m) => m.dayOffset)) : 30
-          studyEnd = addDays(studyStart, maxOffset + 5)
+          studyEnd = new Date(s.conclusionDate)
         }
 
-        const monthStart = new Date(year, idx, 1)
-        const monthEnd = new Date(year, idx + 1, 0)
+        const quarantinedEnd = addDays(studyEnd, 5)
 
-        if (isBefore(studyStart, monthEnd) && isAfter(studyEnd, monthStart)) {
-          usedSlots += s.animalsTotal
+        const monthStart = new Date(year, idx, 1)
+        const monthEnd = new Date(year, idx + 1, 0, 23, 59, 59)
+
+        if (isBefore(studyStart, monthEnd) && isAfter(quarantinedEnd, monthStart)) {
+          usedSlots += s.allocatedSlots || s.animalsTotal || 0
         }
       })
 
@@ -137,7 +162,7 @@ export default function Reports() {
         vagasUtilizadas: usedSlots,
       }
     })
-  }, [studies, seasonalityYear])
+  }, [filteredStudies, seasonalityYear])
 
   const chartConfig = {
     used: { label: 'Ocupado', color: 'hsl(var(--primary))' },
@@ -153,7 +178,7 @@ export default function Reports() {
     vagasUtilizadas: { label: 'Vagas Utilizadas', color: 'hsl(var(--primary))' },
   }
 
-  const activeStudies = studies.filter((s) => s.status === 'Ativo')
+  const activeStudies = filteredStudies.filter((s) => s.status === 'Ativo')
 
   const handleExport = () => {
     toast.success('Relatório gerado com sucesso. O download iniciará em instantes.')
@@ -161,18 +186,35 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Relatórios Gerenciais
           </h1>
           <p className="text-muted-foreground mt-1">Métricas de utilização e responsabilidade.</p>
         </div>
-        {hasPermission('exportPdf') && (
-          <Button onClick={handleExport} variant="outline">
-            <Download className="mr-2 h-4 w-4" /> Exportar PDF
-          </Button>
-        )}
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <div className="w-full sm:w-[240px]">
+            <Select value={selectedFacility} onValueChange={setSelectedFacility}>
+              <SelectTrigger>
+                <SelectValue placeholder="Estrutura Física" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas as Instalações (Todos)</SelectItem>
+                {facilities.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {hasPermission('exportPdf') && (
+            <Button onClick={handleExport} variant="outline" className="w-full sm:w-auto">
+              <Download className="mr-2 h-4 w-4" /> Exportar PDF
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -349,7 +391,9 @@ export default function Reports() {
                       </TableCell>
                       <TableCell>{s.investigator}</TableCell>
                       <TableCell>{facilities.find((f) => f.id === s.facilityId)?.name}</TableCell>
-                      <TableCell className="text-right font-medium">{s.animalsTotal}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        {s.allocatedSlots || s.animalsTotal}
+                      </TableCell>
                     </TableRow>
                   ))
                 )}
