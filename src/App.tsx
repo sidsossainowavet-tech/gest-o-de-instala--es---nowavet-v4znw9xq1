@@ -11,6 +11,8 @@ import AuditLogs from './pages/AuditLogs'
 import Analytics from './pages/Analytics'
 import Settings from './pages/Settings'
 import NotFound from './pages/NotFound'
+import Login from './pages/Login'
+import ProtectedRoute from './components/ProtectedRoute'
 import { AppStoreProvider } from './stores/useAppStore'
 
 const App = () => (
@@ -20,14 +22,17 @@ const App = () => (
         <Toaster />
         <Sonner />
         <Routes>
-          <Route element={<Layout />}>
-            <Route path="/" element={<Index />} />
-            <Route path="/instalacoes" element={<Facilities />} />
-            <Route path="/estudos" element={<Studies />} />
-            <Route path="/relatorios" element={<Reports />} />
-            <Route path="/analytics" element={<Analytics />} />
-            <Route path="/auditoria" element={<AuditLogs />} />
-            <Route path="/settings" element={<Settings />} />
+          <Route path="/login" element={<Login />} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<Layout />}>
+              <Route path="/" element={<Index />} />
+              <Route path="/instalacoes" element={<Facilities />} />
+              <Route path="/estudos" element={<Studies />} />
+              <Route path="/relatorios" element={<Reports />} />
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/auditoria" element={<AuditLogs />} />
+              <Route path="/settings" element={<Settings />} />
+            </Route>
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

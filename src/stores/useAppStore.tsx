@@ -8,6 +8,10 @@ interface AppStoreContextType {
   users: SystemUser[]
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
+  isAuthenticated: boolean
+  currentUser: SystemUser | null
+  login: (email: string) => void
+  logout: () => void
   addFacility: (facility: Facility) => void
   updateFacility: (facility: Facility) => void
   deleteFacility: (id: string) => void
@@ -86,7 +90,44 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
   const [users, setUsers] = useState<SystemUser[]>(INITIAL_USERS)
-  const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Manager')
+
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('vetclinical_auth') === 'true'
+  })
+
+  const [currentUser, setCurrentUser] = useState<SystemUser | null>(() => {
+    const stored = localStorage.getItem('vetclinical_user')
+    return stored ? JSON.parse(stored) : null
+  })
+
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
+    const stored = localStorage.getItem('vetclinical_user')
+    if (stored) {
+      return JSON.parse(stored).role
+    }
+    return 'Manager'
+  })
+
+  const login = (email: string) => {
+    let user = users.find((u) => u.email === email)
+    if (!user) {
+      user = users[0] || INITIAL_USERS[0]
+    }
+
+    setCurrentUser(user)
+    setCurrentUserRole(user.role)
+    setIsAuthenticated(true)
+
+    localStorage.setItem('vetclinical_auth', 'true')
+    localStorage.setItem('vetclinical_user', JSON.stringify(user))
+  }
+
+  const logout = () => {
+    setCurrentUser(null)
+    setIsAuthenticated(false)
+    localStorage.removeItem('vetclinical_auth')
+    localStorage.removeItem('vetclinical_user')
+  }
 
   const logAction = (
     action: AuditLog['action'],
@@ -207,6 +248,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         users,
         currentUserRole,
         setCurrentUserRole,
+        isAuthenticated,
+        currentUser,
+        login,
+        logout,
         addFacility,
         updateFacility,
         deleteFacility,
