@@ -41,7 +41,9 @@ export type StudyStatus = 'Pendente' | 'Planejado' | 'Ativo' | 'Concluído' | 'R
 export type Study = {
   id: string
   number: string
+  contractCode?: string
   ceua: string
+  availableSpots: number
   animalsTotal: number
   animalsMale: number
   animalsFemale: number

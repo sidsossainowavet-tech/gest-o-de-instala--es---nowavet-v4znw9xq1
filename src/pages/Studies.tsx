@@ -76,7 +76,9 @@ export default function Studies() {
 
   const handleApprove = (study: Study) => {
     updateStudy({ ...study, status: 'Planejado' })
-    toast.success(`Estudo ${study.number} aprovado com sucesso! Agora ele pode ser alocado.`)
+    toast.success(
+      `Estudo ${study.number || study.contractCode || study.ceua} aprovado com sucesso! Agora ele pode ser alocado.`,
+    )
   }
 
   const confirmReject = () => {
@@ -86,7 +88,9 @@ export default function Studies() {
         status: 'Rejeitado',
         rejectionReason: rejectReason,
       })
-      toast.info(`Estudo ${rejectDialog.study.number} foi rejeitado.`)
+      toast.info(
+        `Estudo ${rejectDialog.study.number || rejectDialog.study.contractCode || rejectDialog.study.ceua} foi rejeitado.`,
+      )
       setRejectDialog({ open: false, study: null })
       setRejectReason('')
     }
@@ -156,9 +160,9 @@ export default function Studies() {
           <Table>
             <TableHeader className="bg-slate-50/50 dark:bg-muted/20">
               <TableRow>
-                <TableHead>Número / CEUA</TableHead>
+                <TableHead>Identificação</TableHead>
                 <TableHead>Instalação</TableHead>
-                <TableHead>Animais (M/F)</TableHead>
+                <TableHead>Animais / Vagas</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Data D0</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -175,18 +179,35 @@ export default function Studies() {
                 studies.map((study) => (
                   <TableRow key={study.id} className="hover:bg-slate-50/50 dark:hover:bg-muted/10">
                     <TableCell>
-                      <div className="font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                        {study.number}
+                      <div className="flex flex-col gap-0.5">
+                        {study.number && (
+                          <div className="font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                            Código: {study.number}
+                          </div>
+                        )}
+                        {study.contractCode && (
+                          <div className="text-sm text-slate-700 dark:text-slate-300">
+                            Contrato: {study.contractCode}
+                          </div>
+                        )}
+                        {study.ceua && (
+                          <div className="text-xs text-muted-foreground">CEUA: {study.ceua}</div>
+                        )}
+                        {!study.number && !study.contractCode && !study.ceua && (
+                          <div className="text-sm italic text-muted-foreground">
+                            Sem identificação
+                          </div>
+                        )}
+
                         {study.status === 'Rejeitado' && study.rejectionReason && (
                           <span
-                            className="text-[10px] bg-red-100 text-red-700 px-1.5 rounded truncate max-w-[100px]"
+                            className="text-[10px] bg-red-100 text-red-700 px-1.5 rounded truncate max-w-[200px] mt-1 inline-block"
                             title={study.rejectionReason}
                           >
                             Motivo: {study.rejectionReason}
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-muted-foreground">{study.ceua}</div>
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">
@@ -194,11 +215,18 @@ export default function Studies() {
                       </span>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold">{study.animalsTotal}</span>
-                        <span className="text-xs text-muted-foreground">
-                          ({study.animalsMale}M / {study.animalsFemale}F)
-                        </span>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold">{study.animalsTotal} alocados</span>
+                          <span className="text-xs text-muted-foreground">
+                            ({study.animalsMale}M / {study.animalsFemale}F)
+                          </span>
+                        </div>
+                        {study.availableSpots > 0 && (
+                          <div className="text-xs text-muted-foreground">
+                            {study.availableSpots} vagas totais
+                          </div>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(study.status)}</TableCell>
@@ -288,8 +316,12 @@ export default function Studies() {
           <div className="space-y-4 py-4">
             <p className="text-sm text-muted-foreground">
               Você está rejeitando a solicitação do estudo{' '}
-              <strong>{rejectDialog.study?.number}</strong>. Por favor, informe o motivo para o
-              requisitante (opcional).
+              <strong>
+                {rejectDialog.study?.number ||
+                  rejectDialog.study?.contractCode ||
+                  rejectDialog.study?.ceua}
+              </strong>
+              . Por favor, informe o motivo para o requisitante (opcional).
             </p>
             <Textarea
               placeholder="Ex: Capacidade insuficiente neste período..."

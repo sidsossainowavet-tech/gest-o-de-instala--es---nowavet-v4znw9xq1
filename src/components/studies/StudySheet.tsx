@@ -60,7 +60,9 @@ interface StudySheetProps {
 
 const emptyStudy: Partial<Study> = {
   number: '',
+  contractCode: '',
   ceua: '',
+  availableSpots: 0,
   animalsTotal: 0,
   animalsMale: 0,
   animalsFemale: 0,
@@ -96,8 +98,6 @@ export function StudySheet({
       setFormData(study)
       setD0Date(study.d0Date ? new Date(study.d0Date) : null)
     } else if (open) {
-      // Default to Pendente if not manager, though managers also create pendings depending on flow.
-      // Requirement: "When a new study is created... its initial status must be Pending Approval"
       setFormData({ ...emptyStudy, status: 'Pendente' })
       setD0Date(null)
     }
@@ -140,16 +140,40 @@ export function StudySheet({
   const canEditSchedule = canManage && !isScheduleSigned
 
   const handleSave = () => {
-    const { number, ceua, animalsTotal, animalsMale, animalsFemale, facilityId, investigator } =
-      formData
+    const {
+      number,
+      ceua,
+      contractCode,
+      animalsTotal,
+      animalsMale,
+      animalsFemale,
+      availableSpots,
+      facilityId,
+      investigator,
+    } = formData
 
-    if (!number || !ceua || !facilityId || !investigator) {
-      toast.error('Preencha todos os campos obrigatórios gerais.')
+    if (!number?.trim() && !ceua?.trim() && !contractCode?.trim()) {
+      toast.error(
+        'Preencha pelo menos um código: Código do Estudo, Código do Contrato ou Código da CEUA.',
+      )
+      return
+    }
+
+    if (!facilityId || !investigator) {
+      toast.error('Preencha todos os campos obrigatórios gerais (Instalação, Investigador).')
       return
     }
 
     if (Number(animalsMale) + Number(animalsFemale) !== Number(animalsTotal)) {
-      toast.error('A soma de machos e fêmeas deve ser igual ao total de animais.')
+      toast.error('A soma de machos e fêmeas deve ser igual ao Número de animais.')
+      return
+    }
+
+    const totalAnimais = Number(animalsTotal) || 0
+    const vagasDisp = Number(availableSpots) || 0
+
+    if (totalAnimais > vagasDisp) {
+      toast.error('O "Número de animais" não pode ser maior que as "Vagas disponíveis".')
       return
     }
 
@@ -171,7 +195,7 @@ export function StudySheet({
             conclusionDate: newConclusionDate,
           } as Study))
 
-      if (willOccupy && currentOccupied + Number(animalsTotal) > selectedFacility.capacity) {
+      if (willOccupy && currentOccupied + totalAnimais > selectedFacility.capacity) {
         toast.error(
           `Conflito de Capacidade! A instalação possui ${currentOccupied} vagas ocupadas/em quarentena. Capacidade total: ${selectedFacility.capacity}. O limite seria excedido.`,
         )
@@ -194,9 +218,10 @@ export function StudySheet({
       id: formData.id || Math.random().toString(36).substring(7),
       d0Date: d0Date ? d0Date.toISOString() : null,
       conclusionDate: newConclusionDate,
-      animalsTotal: Number(animalsTotal),
-      animalsMale: Number(animalsMale),
-      animalsFemale: Number(animalsFemale),
+      animalsTotal: totalAnimais,
+      availableSpots: vagasDisp,
+      animalsMale: Number(animalsMale) || 0,
+      animalsFemale: Number(animalsFemale) || 0,
       milestones: formData.milestones || [],
       attachments: formData.attachments || [],
       chatMessages: formData.chatMessages || [],
@@ -238,12 +263,12 @@ export function StudySheet({
       const mD = addDays(d0Date, m.dayOffset)
       const st = format(mD, "yyyyMMdd'T'100000")
       const en = format(mD, "yyyyMMdd'T'110000")
-      ics += `BEGIN:VEVENT\nDTSTART:${st}\nDTEND:${en}\nSUMMARY:${formData.number} - ${m.label}\nLOCATION:${selectedFacility?.name || ''}\nEND:VEVENT\n`
+      ics += `BEGIN:VEVENT\nDTSTART:${st}\nDTEND:${en}\nSUMMARY:${formData.number || formData.contractCode || formData.ceua} - ${m.label}\nLOCATION:${selectedFacility?.name || ''}\nEND:VEVENT\n`
     })
     ics += 'END:VCALENDAR'
     const l = document.createElement('a')
     l.href = window.URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-    l.download = `${formData.number}_agenda.ics`
+    l.download = `${formData.number || 'cronograma'}_agenda.ics`
     l.click()
     toast.success('Calendário (.ics) exportado!')
   }
@@ -320,22 +345,31 @@ export function StudySheet({
             </TabsList>
 
             <TabsContent value="geral" className="space-y-4 pt-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Número do Estudo</Label>
+                  <Label>Código do Estudo</Label>
                   <Input
-                    value={formData.number}
+                    value={formData.number || ''}
                     onChange={(e) => setFormData({ ...formData, number: e.target.value })}
-                    placeholder="EST-000"
+                    placeholder="Ex: EST-000"
                     disabled={!canManage}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Aprovação CEUA</Label>
+                  <Label>Código do Contrato</Label>
                   <Input
-                    value={formData.ceua}
+                    value={formData.contractCode || ''}
+                    onChange={(e) => setFormData({ ...formData, contractCode: e.target.value })}
+                    placeholder="Ex: CTR-123"
+                    disabled={!canManage}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Código da CEUA</Label>
+                  <Input
+                    value={formData.ceua || ''}
                     onChange={(e) => setFormData({ ...formData, ceua: e.target.value })}
-                    placeholder="CEUA-123"
+                    placeholder="Ex: CEUA-123"
                     disabled={!canManage}
                   />
                 </div>
@@ -369,12 +403,23 @@ export function StudySheet({
                 </Select>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 p-4 border rounded-md bg-muted/30">
+              <div className="grid grid-cols-4 gap-4 p-4 border rounded-md bg-muted/30">
                 <div className="space-y-2">
-                  <Label>Total Animais</Label>
+                  <Label>Vagas disponíveis</Label>
                   <Input
                     type="number"
-                    value={formData.animalsTotal || ''}
+                    value={formData.availableSpots ?? ''}
+                    onChange={(e) =>
+                      setFormData({ ...formData, availableSpots: Number(e.target.value) })
+                    }
+                    disabled={!canManage}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Número de animais</Label>
+                  <Input
+                    type="number"
+                    value={formData.animalsTotal ?? ''}
                     onChange={(e) =>
                       setFormData({ ...formData, animalsTotal: Number(e.target.value) })
                     }
@@ -385,7 +430,7 @@ export function StudySheet({
                   <Label>Machos</Label>
                   <Input
                     type="number"
-                    value={formData.animalsMale || ''}
+                    value={formData.animalsMale ?? ''}
                     onChange={(e) =>
                       setFormData({ ...formData, animalsMale: Number(e.target.value) })
                     }
@@ -396,13 +441,47 @@ export function StudySheet({
                   <Label>Fêmeas</Label>
                   <Input
                     type="number"
-                    value={formData.animalsFemale || ''}
+                    value={formData.animalsFemale ?? ''}
                     onChange={(e) =>
                       setFormData({ ...formData, animalsFemale: Number(e.target.value) })
                     }
                     disabled={!canManage}
                   />
                 </div>
+
+                {formData.availableSpots !== undefined && formData.availableSpots > 0 ? (
+                  <div className="col-span-4 mt-2 bg-background p-3 rounded border text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      Ocupação de Vagas do Estudo:
+                    </span>
+                    <div className="flex items-center gap-4 text-xs sm:text-sm">
+                      <span>
+                        Disponíveis:{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">
+                          {formData.availableSpots}
+                        </strong>
+                      </span>
+                      <span>
+                        Alocados:{' '}
+                        <strong className="text-slate-900 dark:text-slate-100">
+                          {formData.animalsTotal || 0}
+                        </strong>
+                      </span>
+                      <span className="bg-muted px-2 py-1 rounded">
+                        Restantes:{' '}
+                        <strong
+                          className={
+                            Number(formData.availableSpots) - Number(formData.animalsTotal || 0) < 0
+                              ? 'text-destructive'
+                              : 'text-emerald-600'
+                          }
+                        >
+                          {Number(formData.availableSpots) - Number(formData.animalsTotal || 0)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -432,7 +511,7 @@ export function StudySheet({
                     onValueChange={(v) =>
                       setFormData({ ...formData, status: v as Study['status'] })
                     }
-                    disabled={currentUserRole !== 'Manager'} // Only Manager can manually change status freely
+                    disabled={currentUserRole !== 'Manager'}
                   >
                     <SelectTrigger>
                       <SelectValue />

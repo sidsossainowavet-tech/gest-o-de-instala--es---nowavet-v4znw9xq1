@@ -49,7 +49,9 @@ const INITIAL_STUDIES: Study[] = [
   {
     id: 's1',
     number: 'EST-2024-001',
+    contractCode: 'CTR-24-001',
     ceua: 'CEUA-1234/24',
+    availableSpots: 12,
     animalsTotal: 10,
     animalsMale: 5,
     animalsFemale: 5,
@@ -66,6 +68,7 @@ const INITIAL_STUDIES: Study[] = [
     id: 's2',
     number: 'EST-2024-002',
     ceua: 'CEUA-9876/24',
+    availableSpots: 30,
     animalsTotal: 30,
     animalsMale: 15,
     animalsFemale: 15,
@@ -79,6 +82,7 @@ const INITIAL_STUDIES: Study[] = [
     id: 's3',
     number: 'EST-2024-003',
     ceua: 'CEUA-5555/24',
+    availableSpots: 5,
     animalsTotal: 5,
     animalsMale: 2,
     animalsFemale: 3,
@@ -93,6 +97,7 @@ const INITIAL_STUDIES: Study[] = [
     id: 's4',
     number: 'EST-2024-004',
     ceua: 'CEUA-1111/24',
+    availableSpots: 20,
     animalsTotal: 15,
     animalsMale: 10,
     animalsFemale: 5,
@@ -316,18 +321,34 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
-    logAction('CREATE', 'Study', study.id, `Estudo ${study.number} criado.`)
+    logAction(
+      'CREATE',
+      'Study',
+      study.id,
+      `Estudo ${study.number || study.contractCode || study.ceua} criado.`,
+    )
   }
 
   const updateStudy = (study: Study) => {
     setStudies((prev) => prev.map((s) => (s.id === study.id ? study : s)))
-    logAction('UPDATE', 'Study', study.id, `Estudo ${study.number} atualizado.`)
+    logAction(
+      'UPDATE',
+      'Study',
+      study.id,
+      `Estudo ${study.number || study.contractCode || study.ceua} atualizado.`,
+    )
   }
 
   const deleteStudy = (id: string) => {
     const old = studies.find((s) => s.id === id)
     setStudies((prev) => prev.filter((s) => s.id !== id))
-    if (old) logAction('DELETE', 'Study', id, `Estudo ${old.number} excluído.`)
+    if (old)
+      logAction(
+        'DELETE',
+        'Study',
+        id,
+        `Estudo ${old.number || old.contractCode || old.ceua} excluído.`,
+      )
   }
 
   const addUser = (user: SystemUser) => {
