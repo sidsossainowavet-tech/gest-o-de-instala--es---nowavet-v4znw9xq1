@@ -9,6 +9,7 @@ interface AppStoreContextType {
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
   addFacility: (facility: Facility) => void
+  updateFacility: (facility: Facility) => void
   deleteFacility: (id: string) => void
   addStudy: (study: Study) => void
   updateStudy: (study: Study) => void
@@ -129,6 +130,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setFacilities((prev) => [...prev, facility])
     logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
   }
+  const updateFacility = (facility: Facility) => {
+    setFacilities((prev) => prev.map((f) => (f.id === facility.id ? facility : f)))
+    logAction('UPDATE', 'Facility', facility.id, `Instalação ${facility.name} atualizada.`)
+  }
   const deleteFacility = (id: string) => {
     const old = facilities.find((f) => f.id === id)
     setFacilities((prev) => prev.filter((f) => f.id !== id))
@@ -187,6 +192,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         currentUserRole,
         setCurrentUserRole,
         addFacility,
+        updateFacility,
         deleteFacility,
         addStudy,
         updateStudy,

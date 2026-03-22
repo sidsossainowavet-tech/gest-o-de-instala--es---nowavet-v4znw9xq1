@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Plus, Users, Trash2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Plus, Users, Trash2, Pencil } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { toast } from 'sonner'
+import { Facility } from '@/lib/types'
 import {
   Dialog,
   DialogContent,
@@ -29,11 +30,27 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export default function Facilities() {
-  const { facilities, studies, addFacility, deleteFacility, currentUserRole } = useAppStore()
+  const { facilities, studies, addFacility, updateFacility, deleteFacility, currentUserRole } =
+    useAppStore()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [capacity, setCapacity] = useState('')
   const [facilityToDelete, setFacilityToDelete] = useState<string | null>(null)
+
+  const [editOpen, setEditOpen] = useState(false)
+  const [facilityToEdit, setFacilityToEdit] = useState<Facility | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editCapacity, setEditCapacity] = useState('')
+
+  useEffect(() => {
+    if (facilityToEdit) {
+      setEditName(facilityToEdit.name)
+      setEditCapacity(facilityToEdit.capacity.toString())
+      setEditOpen(true)
+    } else {
+      setEditOpen(false)
+    }
+  }, [facilityToEdit])
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault()
@@ -59,10 +76,33 @@ export default function Facilities() {
     setCapacity('')
   }
 
+  const handleEdit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!facilityToEdit) return
+    if (!editName || !editCapacity) {
+      toast.error('Preencha todos os campos obrigatórios.')
+      return
+    }
+    const capNum = parseInt(editCapacity)
+    if (isNaN(capNum) || capNum <= 0) {
+      toast.error('Capacidade deve ser um número maior que zero.')
+      return
+    }
+
+    updateFacility({
+      ...facilityToEdit,
+      name: editName,
+      capacity: capNum,
+    })
+
+    toast.success('Instalação atualizada com sucesso.')
+    setFacilityToEdit(null)
+  }
+
   const handleDelete = () => {
     if (facilityToDelete) {
       deleteFacility(facilityToDelete)
-      toast.success('Facility deleted successfully.')
+      toast.success('Instalação excluída com sucesso.')
       setFacilityToDelete(null)
     }
   }
@@ -79,45 +119,48 @@ export default function Facilities() {
           </p>
         </div>
 
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" /> Nova Instalação
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Cadastrar Instalação</DialogTitle>
-              <DialogDescription>
-                Adicione um novo local para realização de estudos clínicos.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleAdd} className="space-y-4 pt-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Nome da Instalação</Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: Gatil Central"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="capacity">Capacidade (Total de Vagas)</Label>
-                <Input
-                  id="capacity"
-                  type="number"
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
-                  placeholder="Ex: 50"
-                />
-              </div>
-              <DialogFooter className="pt-4">
-                <Button type="submit">Salvar</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {currentUserRole === 'Manager' && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" /> Nova Instalação
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Cadastrar Instalação</DialogTitle>
+                <DialogDescription>
+                  Adicione um novo local para realização de estudos clínicos.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAdd} className="space-y-4 pt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Nome da Instalação</Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Ex: Gatil Central"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="capacity">Capacidade (Total de Vagas)</Label>
+                  <Input
+                    id="capacity"
+                    type="number"
+                    value={capacity}
+                    onChange={(e) => setCapacity(e.target.value)}
+                    placeholder="Ex: 50"
+                    min="1"
+                  />
+                </div>
+                <DialogFooter className="pt-4">
+                  <Button type="submit">Salvar</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -145,14 +188,24 @@ export default function Facilities() {
                       {isBlocked ? 'Lotado' : 'Disponível'}
                     </Badge>
                     {currentUserRole === 'Manager' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => setFacilityToDelete(facility.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                          onClick={() => setFacilityToEdit(facility)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => setFacilityToDelete(facility.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -190,25 +243,66 @@ export default function Facilities() {
         })}
       </div>
 
+      <Dialog open={editOpen} onOpenChange={(open) => !open && setFacilityToEdit(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Instalação</DialogTitle>
+            <DialogDescription>
+              Modifique os detalhes e a capacidade da instalação.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEdit} className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Nome da Instalação</Label>
+              <Input
+                id="edit-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Ex: Gatil Central"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-capacity">Capacidade (Total de Vagas)</Label>
+              <Input
+                id="edit-capacity"
+                type="number"
+                value={editCapacity}
+                onChange={(e) => setEditCapacity(e.target.value)}
+                placeholder="Ex: 50"
+                min="1"
+              />
+            </div>
+            <DialogFooter className="pt-4">
+              <Button type="button" variant="outline" onClick={() => setFacilityToEdit(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit">Salvar</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={!!facilityToDelete}
         onOpenChange={(open) => !open && setFacilityToDelete(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure you want to delete this facility?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Você tem certeza que deseja excluir esta instalação?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the facility record from
-              the system.
+              Esta ação não pode ser desfeita. Isso excluirá permanentemente o registro da
+              instalação do sistema.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
