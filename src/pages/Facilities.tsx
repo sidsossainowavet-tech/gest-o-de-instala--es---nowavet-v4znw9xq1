@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Users } from 'lucide-react'
+import { Plus, Users, Trash2 } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -17,12 +17,23 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 export default function Facilities() {
-  const { facilities, studies, addFacility } = useAppStore()
+  const { facilities, studies, addFacility, deleteFacility, currentUserRole } = useAppStore()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [capacity, setCapacity] = useState('')
+  const [facilityToDelete, setFacilityToDelete] = useState<string | null>(null)
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault()
@@ -46,6 +57,14 @@ export default function Facilities() {
     setOpen(false)
     setName('')
     setCapacity('')
+  }
+
+  const handleDelete = () => {
+    if (facilityToDelete) {
+      deleteFacility(facilityToDelete)
+      toast.success('Facility deleted successfully.')
+      setFacilityToDelete(null)
+    }
   }
 
   return (
@@ -121,9 +140,21 @@ export default function Facilities() {
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
                   <CardTitle className="text-lg">{facility.name}</CardTitle>
-                  <Badge variant={isBlocked ? 'destructive' : 'secondary'}>
-                    {isBlocked ? 'Lotado' : 'Disponível'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={isBlocked ? 'destructive' : 'secondary'}>
+                      {isBlocked ? 'Lotado' : 'Disponível'}
+                    </Badge>
+                    {currentUserRole === 'Manager' && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => setFacilityToDelete(facility.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -158,6 +189,30 @@ export default function Facilities() {
           )
         })}
       </div>
+
+      <AlertDialog
+        open={!!facilityToDelete}
+        onOpenChange={(open) => !open && setFacilityToDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to delete this facility?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the facility record from
+              the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
