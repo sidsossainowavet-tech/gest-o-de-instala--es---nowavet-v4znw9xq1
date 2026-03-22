@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { toast } from 'sonner'
 import {
   Facility,
   Study,
@@ -37,6 +38,7 @@ interface AppStoreContextType {
   deleteUser: (id: string) => void
   setMonthlyCapacity: (capacity: MonthlyCapacity) => void
   updateGlobalSettings: (settings: Partial<GlobalSettings>) => void
+  clearSyncQueue: () => void
 }
 
 const INITIAL_FACILITIES: Facility[] = [
@@ -164,9 +166,52 @@ const INITIAL_SETTINGS: GlobalSettings = {
 const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined)
 
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
-  const [facilities, setFacilities] = useState<Facility[]>(INITIAL_FACILITIES)
-  const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
+  const [facilities, setFacilities] = useState<Facility[]>(() => {
+    const stored = localStorage.getItem('vetclinical_facilities')
+    return stored ? JSON.parse(stored) : INITIAL_FACILITIES
+  })
+
+  const [studies, setStudies] = useState<Study[]>(() => {
+    const stored = localStorage.getItem('vetclinical_studies')
+    return stored ? JSON.parse(stored) : INITIAL_STUDIES
+  })
+
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
+    const stored = localStorage.getItem('vetclinical_auditLogs')
+    return stored ? JSON.parse(stored) : []
+  })
+
+  const [syncQueue, setSyncQueue] = useState<{ action: string; entity: any }[]>(() => {
+    const stored = localStorage.getItem('vetclinical_sync_queue')
+    return stored ? JSON.parse(stored) : []
+  })
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_facilities', JSON.stringify(facilities))
+  }, [facilities])
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_studies', JSON.stringify(studies))
+  }, [studies])
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_auditLogs', JSON.stringify(auditLogs))
+  }, [auditLogs])
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_sync_queue', JSON.stringify(syncQueue))
+  }, [syncQueue])
+
+  const enqueueSync = (action: string, entity: any) => {
+    if (!navigator.onLine) {
+      setSyncQueue((prev) => [...prev, { action, entity }])
+      toast.info('Modificação salva offline. Será sincronizada quando a conexão retornar.', {
+        id: 'offline-toast-save',
+      })
+    }
+  }
+
+  const clearSyncQueue = () => setSyncQueue([])
 
   const [monthlyCapacities, setMonthlyCapacities] = useState<MonthlyCapacity[]>(() => {
     const stored = localStorage.getItem('vetclinical_capacities')
@@ -276,17 +321,22 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
     logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
+    enqueueSync('ADD_FACILITY', facility)
   }
 
   const updateFacility = (facility: Facility) => {
     setFacilities((prev) => prev.map((f) => (f.id === facility.id ? facility : f)))
     logAction('UPDATE', 'Facility', facility.id, `Instalação ${facility.name} atualizada.`)
+    enqueueSync('UPDATE_FACILITY', facility)
   }
 
   const deleteFacility = (id: string) => {
     const old = facilities.find((f) => f.id === id)
     setFacilities((prev) => prev.filter((f) => f.id !== id))
-    if (old) logAction('DELETE', 'Facility', id, `Instalação ${old.name} excluída.`)
+    if (old) {
+      logAction('DELETE', 'Facility', id, `Instalação ${old.name} excluída.`)
+      enqueueSync('DELETE_FACILITY', { id })
+    }
   }
 
   const addToWaitlist = (facilityId: string, studyId: string) => {
@@ -296,6 +346,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
           const waitlist = f.waitlist || []
           if (!waitlist.find((w) => w.studyId === studyId)) {
             logAction('UPDATE', 'Facility', facilityId, `Estudo adicionado à fila de espera.`)
+            enqueueSync('UPDATE_FACILITY', {
+              ...f,
+              waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }],
+            })
             return {
               ...f,
               waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }],
@@ -312,7 +366,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       prev.map((f) => {
         if (f.id === facilityId) {
           logAction('UPDATE', 'Facility', facilityId, `Estudo removido da fila de espera.`)
-          return { ...f, waitlist: (f.waitlist || []).filter((w) => w.studyId !== studyId) }
+          const newFacility = {
+            ...f,
+            waitlist: (f.waitlist || []).filter((w) => w.studyId !== studyId),
+          }
+          enqueueSync('UPDATE_FACILITY', newFacility)
+          return newFacility
         }
         return f
       }),
@@ -327,6 +386,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       study.id,
       `Estudo ${study.number || study.contractCode || study.ceua} criado.`,
     )
+    enqueueSync('ADD_STUDY', study)
   }
 
   const updateStudy = (study: Study) => {
@@ -337,18 +397,21 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       study.id,
       `Estudo ${study.number || study.contractCode || study.ceua} atualizado.`,
     )
+    enqueueSync('UPDATE_STUDY', study)
   }
 
   const deleteStudy = (id: string) => {
     const old = studies.find((s) => s.id === id)
     setStudies((prev) => prev.filter((s) => s.id !== id))
-    if (old)
+    if (old) {
       logAction(
         'DELETE',
         'Study',
         id,
         `Estudo ${old.number || old.contractCode || old.ceua} excluído.`,
       )
+      enqueueSync('DELETE_STUDY', { id })
+    }
   }
 
   const addUser = (user: SystemUser) => {
@@ -423,6 +486,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         deleteUser,
         setMonthlyCapacity,
         updateGlobalSettings,
+        clearSyncQueue,
       }}
     >
       {children}

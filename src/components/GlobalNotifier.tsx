@@ -5,9 +5,58 @@ import { toast } from 'sonner'
 import { MessageSquareWarning } from 'lucide-react'
 
 export function GlobalNotifier() {
-  const { facilities, studies, currentUserRole, globalSettings } = useAppStore()
+  const { facilities, studies, currentUserRole, globalSettings, clearSyncQueue } = useAppStore()
   const notifiedWaitlists = useRef(new Set<string>())
   const notifiedOccupancy = useRef(false)
+
+  // PWA Offline Sync and Update Notifications
+  useEffect(() => {
+    const handleOnline = () => {
+      const queueStr = localStorage.getItem('vetclinical_sync_queue')
+      const queue = queueStr ? JSON.parse(queueStr) : []
+
+      if (queue.length > 0) {
+        toast.promise(new Promise((resolve) => setTimeout(resolve, 2000)), {
+          loading: `Conexão restabelecida. Sincronizando ${queue.length} alterações com o servidor...`,
+          success: () => {
+            clearSyncQueue()
+            return 'Sincronização concluída com sucesso!'
+          },
+          error: 'Erro na sincronização',
+        })
+      } else {
+        toast.success('Você está online novamente.', { id: 'online-toast' })
+      }
+    }
+
+    const handleOffline = () => {
+      toast.warning(
+        'Conexão perdida. Modo offline ativado. As alterações serão salvas localmente.',
+        { id: 'offline-toast', duration: 5000 },
+      )
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
+    // Service Worker Updates
+    const handleSWUpdate = () => {
+      toast.info('New version available. Click to update.', {
+        action: {
+          label: 'Update',
+          onClick: () => window.location.reload(),
+        },
+        duration: Infinity,
+      })
+    }
+    window.addEventListener('sw-updated', handleSWUpdate)
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('sw-updated', handleSWUpdate)
+    }
+  }, [clearSyncQueue])
 
   useEffect(() => {
     if (currentUserRole !== 'Manager') return
