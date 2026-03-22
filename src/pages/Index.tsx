@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { WhatsAppDispatchDialog } from '@/components/dashboard/WhatsAppDispatchDialog'
+import { CriticalOccupancyWidget } from '@/components/dashboard/CriticalOccupancyWidget'
 import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 
 export default function Index() {
@@ -153,6 +154,8 @@ export default function Index() {
           </CardContent>
         </Card>
       </div>
+
+      <CriticalOccupancyWidget />
 
       {currentUserRole === 'Manager' && pendingApprovals.length > 0 && (
         <Card className="border-amber-200 animate-fade-in-up">
