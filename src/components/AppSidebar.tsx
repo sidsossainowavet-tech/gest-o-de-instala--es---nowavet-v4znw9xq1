@@ -41,6 +41,8 @@ export default function AppSidebar() {
   const location = useLocation()
   const { currentUserRole, currentUser, logout, hasPermission } = useAppStore()
 
+  const isMasterUser = currentUser?.email === 'sidsossai@nowavet.com.br'
+
   const mainItems = [
     { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
     { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
@@ -59,7 +61,11 @@ export default function AppSidebar() {
   const adminItems = []
   if (currentUserRole === 'Manager') {
     adminItems.push({ title: 'Capacidade Mensal', url: '/capacidade', icon: CalendarDays })
-    adminItems.push({ title: 'Usuários', url: '/usuarios', icon: Users })
+
+    if (isMasterUser) {
+      adminItems.push({ title: 'Usuários', url: '/usuarios', icon: Users })
+    }
+
     adminItems.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
     adminItems.push({ title: 'Configurações', url: '/settings', icon: Settings })
   }

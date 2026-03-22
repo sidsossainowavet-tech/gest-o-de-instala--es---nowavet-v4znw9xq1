@@ -50,6 +50,7 @@ const formSchema = z
     email: z.string().min(1, 'O Email é obrigatório').email('Formato de email inválido'),
     phone: z.string().min(1, 'O WhatsApp / Telefone é obrigatório'),
     password: z.string().optional(),
+    confirmPassword: z.string().optional(),
     avatarUrl: z.string().optional(),
     role: z.enum(['Manager', 'Researcher', 'Intern', 'Technician', 'Viewer']),
     schedule: z.object({
@@ -69,6 +70,16 @@ const formSchema = z
       .optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.password || data.confirmPassword) {
+      if (data.password !== data.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'As senhas não coincidem',
+          path: ['confirmPassword'],
+        })
+      }
+    }
+
     if (data.schedule.isRestricted) {
       if (data.schedule.allowedDays.length === 0) {
         ctx.addIssue({
@@ -106,6 +117,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
       email: '',
       phone: '',
       password: '',
+      confirmPassword: '',
       avatarUrl: '',
       role: 'Viewer',
       schedule: {
@@ -133,6 +145,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
         form.reset({
           ...user,
           password: '',
+          confirmPassword: '',
           permissions: user.permissions || {
             viewReports: true,
             manageStudies: false,
@@ -148,6 +161,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
           email: '',
           phone: '',
           password: '',
+          confirmPassword: '',
           avatarUrl: '',
           role: 'Viewer',
           schedule: {
@@ -250,7 +264,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{user ? 'Editar Usuário' : 'Novo Usuário'}</DialogTitle>
+          <DialogTitle>{user ? 'Editar Colaborador' : 'Novo Colaborador'}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -327,6 +341,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                     )}
                   />
                 </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -343,10 +358,37 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                   />
                   <FormField
                     control={form.control}
+                    name="role"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Papel Principal</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecione um papel" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Manager">Administrador</SelectItem>
+                            <SelectItem value="Viewer">Apenas Leitura</SelectItem>
+                            <SelectItem value="Researcher">Pesquisador</SelectItem>
+                            <SelectItem value="Technician">Técnico</SelectItem>
+                            <SelectItem value="Intern">Estagiário</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
                     name="password"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Senha {user && '(opcional)'}</FormLabel>
+                        <FormLabel>Senha {user && '(opcional para manter atual)'}</FormLabel>
                         <FormControl>
                           <Input type="password" placeholder="Mínimo 8 caracteres" {...field} />
                         </FormControl>
@@ -354,32 +396,20 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                       </FormItem>
                     )}
                   />
-                </div>
-
-                <FormField
-                  control={form.control}
-                  name="role"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Papel Principal</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormField
+                    control={form.control}
+                    name="confirmPassword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirmar Senha</FormLabel>
                         <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione um papel" />
-                          </SelectTrigger>
+                          <Input type="password" placeholder="Repita a senha" {...field} />
                         </FormControl>
-                        <SelectContent>
-                          <SelectItem value="Manager">Administrador</SelectItem>
-                          <SelectItem value="Viewer">Apenas Leitura</SelectItem>
-                          <SelectItem value="Researcher">Pesquisador</SelectItem>
-                          <SelectItem value="Technician">Técnico</SelectItem>
-                          <SelectItem value="Intern">Estagiário</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </TabsContent>
 
               <TabsContent value="horarios" className="pt-4">

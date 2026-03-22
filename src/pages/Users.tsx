@@ -2,12 +2,13 @@ import { UserManagement } from '@/components/settings/UserManagement'
 import useAppStore from '@/stores/useAppStore'
 
 export default function Users() {
-  const { currentUserRole } = useAppStore()
+  const { currentUser } = useAppStore()
 
-  if (currentUserRole !== 'Manager') {
+  if (currentUser?.email !== 'sidsossai@nowavet.com.br') {
     return (
-      <div className="p-8 text-center text-muted-foreground">
-        Acesso negado. Apenas Administradores podem visualizar e gerenciar usuários.
+      <div className="p-8 text-center text-muted-foreground animate-fade-in">
+        Acesso negado. Apenas o administrador master (sidsossai@nowavet.com.br) pode visualizar e
+        gerenciar usuários.
       </div>
     )
   }
@@ -19,7 +20,8 @@ export default function Users() {
           Gestão de Usuários
         </h1>
         <p className="text-muted-foreground mt-1">
-          Gerencie os colaboradores da clínica, seus papéis e permissões de acesso.
+          Área administrativa dedicada para registro de colaboradores e delegação de acessos da
+          equipe.
         </p>
       </div>
 

@@ -42,7 +42,7 @@ export function UserManagement() {
 
   const handleSave = (data: any) => {
     if (!editingUser && users.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
-      toast.error('Já existe um usuário com este email.')
+      toast.error('Este e-mail já está em uso por outro usuário.')
       return
     }
 
@@ -52,13 +52,15 @@ export function UserManagement() {
         (u) => u.id !== editingUser.id && u.email.toLowerCase() === data.email.toLowerCase(),
       )
     ) {
-      toast.error('Já existe um usuário com este email.')
+      toast.error('Este e-mail já está em uso por outro usuário.')
       return
     }
 
+    const { confirmPassword, ...userData } = data
+
     const payload: SystemUser = {
       id: editingUser ? editingUser.id : Math.random().toString(36).substring(7),
-      ...data,
+      ...userData,
     }
 
     if (editingUser && !data.password) {
@@ -67,10 +69,10 @@ export function UserManagement() {
 
     if (editingUser) {
       updateUser(payload)
-      toast.success(`Os dados de ${payload.name} foram salvos.`)
+      toast.success(`Os dados de ${payload.name} foram salvos com sucesso.`)
     } else {
       addUser(payload)
-      toast.success(`${payload.name} já pode acessar o sistema.`)
+      toast.success(`Usuário cadastrado com sucesso. ${payload.name} já pode acessar o sistema.`)
     }
     setDialogOpen(false)
   }
@@ -131,7 +133,8 @@ export function UserManagement() {
         <Table>
           <TableHeader className="bg-slate-50/50 dark:bg-muted/20">
             <TableRow>
-              <TableHead>Usuário</TableHead>
+              <TableHead>Colaborador</TableHead>
+              <TableHead>E-mail</TableHead>
               <TableHead>Papel</TableHead>
               <TableHead>Restrição de Horário</TableHead>
               <TableHead>Status Atual</TableHead>
@@ -141,7 +144,7 @@ export function UserManagement() {
           <TableBody>
             {users.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   Nenhum usuário cadastrado.
                 </TableCell>
               </TableRow>
@@ -162,12 +165,14 @@ export function UserManagement() {
                           <div className="font-medium text-slate-900 dark:text-slate-100">
                             {user.name}
                           </div>
-                          <div className="text-xs text-muted-foreground">{user.email}</div>
                           {user.phone && (
                             <div className="text-[10px] text-emerald-600 mt-0.5">{user.phone}</div>
                           )}
                         </div>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm font-medium text-muted-foreground">{user.email}</div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="bg-slate-50 font-medium">
