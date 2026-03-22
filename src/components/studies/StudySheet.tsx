@@ -192,7 +192,9 @@ export function StudySheet({
           capacityValidation.overbookedDate
             ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
             : ''
-        }. Disponível: ${capacityValidation.availableSlots}, Solicitado: ${formData.allocatedSlots || 0}.`,
+        }. Vagas disponíveis na data: ${capacityValidation.availableSlots}, Solicitadas: ${
+          formData.allocatedSlots || 0
+        }.`,
       )
       return
     }
@@ -296,11 +298,14 @@ export function StudySheet({
             <AlertTitle className="text-red-800">Capacidade da Instalação Excedida</AlertTitle>
             <AlertDescription className="text-red-700 text-xs mt-1">
               Não é possível salvar: Capacidade da instalação excedida em{' '}
-              {capacityValidation.overbookedDate
-                ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
-                : ''}
-              . Disponível: {capacityValidation.availableSlots}, Solicitado:{' '}
-              {formData.allocatedSlots || 0}.
+              <span className="font-semibold">
+                {capacityValidation.overbookedDate
+                  ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+                  : ''}
+              </span>
+              . Vagas disponíveis na data:{' '}
+              <span className="font-semibold">{capacityValidation.availableSlots}</span>,
+              Solicitadas: <span className="font-semibold">{formData.allocatedSlots || 0}</span>.
             </AlertDescription>
           </Alert>
         )}
@@ -485,6 +490,7 @@ export function StudySheet({
                   <Button
                     variant="outline"
                     size="sm"
+                    disabled={!!(startDate && selectedFacility && !capacityValidation.isValid)}
                     onClick={() => {
                       if (!startDate) {
                         toast.error('Selecione uma data de início antes de aprovar o cronograma.')
@@ -496,7 +502,7 @@ export function StudySheet({
                             capacityValidation.overbookedDate
                               ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
                               : ''
-                          }. Disponível: ${capacityValidation.availableSlots}, Solicitado: ${formData.allocatedSlots || 0}.`,
+                          }. Vagas disponíveis na data: ${capacityValidation.availableSlots}, Solicitadas: ${formData.allocatedSlots || 0}.`,
                         )
                         return
                       }
@@ -744,7 +750,12 @@ export function StudySheet({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={handleSave}>{study ? 'Salvar Alterações' : 'Submeter Estudo'}</Button>
+          <Button
+            onClick={handleSave}
+            disabled={!!(startDate && selectedFacility && !capacityValidation.isValid)}
+          >
+            {study ? 'Salvar Alterações' : 'Submeter Estudo'}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

@@ -89,7 +89,7 @@ export default function Studies() {
         )
         if (!validation.isValid) {
           toast.error(
-            `Não é possível salvar: Capacidade da instalação excedida em ${format(validation.overbookedDate!, 'dd/MM/yyyy')}. Disponível: ${validation.availableSlots}, Solicitado: ${study.allocatedSlots}`,
+            `Não é possível aprovar: Capacidade da instalação excedida em ${format(validation.overbookedDate!, 'dd/MM/yyyy')}. Vagas disponíveis: ${validation.availableSlots}, Solicitadas: ${study.allocatedSlots}`,
           )
           return
         }

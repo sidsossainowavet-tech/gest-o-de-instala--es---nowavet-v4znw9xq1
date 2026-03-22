@@ -83,7 +83,7 @@ export function CriticalOccupancyWidget() {
                   </div>
                 </div>
                 <Badge variant="destructive" className="font-mono text-xs shadow-sm">
-                  {occupied} / {capacity}
+                  {occupied} / {capacity} vagas
                 </Badge>
               </div>
             ))}
