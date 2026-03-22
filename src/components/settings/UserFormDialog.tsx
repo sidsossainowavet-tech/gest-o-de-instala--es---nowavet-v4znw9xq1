@@ -44,6 +44,7 @@ const formSchema = z
   .object({
     name: z.string().min(1, 'O Nome Completo é obrigatório'),
     email: z.string().min(1, 'O Email é obrigatório').email('Formato de email inválido'),
+    phone: z.string().optional(),
     password: z.string().optional(),
     role: z.enum(['Manager', 'Researcher', 'Intern', 'Technician', 'Viewer']),
     schedule: z.object({
@@ -87,6 +88,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
     defaultValues: {
       name: '',
       email: '',
+      phone: '',
       password: '',
       role: 'Viewer',
       schedule: {
@@ -107,6 +109,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
         form.reset({
           name: '',
           email: '',
+          phone: '',
           password: '',
           role: 'Viewer',
           schedule: {
@@ -162,6 +165,19 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>WhatsApp / Telefone</FormLabel>
+                    <FormControl>
+                      <Input type="tel" placeholder="+55 11 99999-9999" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="password"
                 render={({ field }) => (
                   <FormItem>
@@ -173,31 +189,32 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Papel de Acesso</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione um papel" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Manager">Administrador</SelectItem>
-                        <SelectItem value="Viewer">Apenas Leitura</SelectItem>
-                        <SelectItem value="Researcher">Pesquisador</SelectItem>
-                        <SelectItem value="Technician">Técnico</SelectItem>
-                        <SelectItem value="Intern">Estagiário</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
             </div>
+
+            <FormField
+              control={form.control}
+              name="role"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Papel de Acesso</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione um papel" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="Manager">Administrador</SelectItem>
+                      <SelectItem value="Viewer">Apenas Leitura</SelectItem>
+                      <SelectItem value="Researcher">Pesquisador</SelectItem>
+                      <SelectItem value="Technician">Técnico</SelectItem>
+                      <SelectItem value="Intern">Estagiário</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="border rounded-lg p-4 bg-slate-50 dark:bg-slate-900/50 space-y-4 mt-2">
               <FormField

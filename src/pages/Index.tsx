@@ -1,6 +1,13 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, CheckCircle2, AlertCircle, CalendarClock, Building2 } from 'lucide-react'
+import {
+  Plus,
+  CheckCircle2,
+  AlertCircle,
+  CalendarClock,
+  Building2,
+  MessageCircle,
+} from 'lucide-react'
 import { addDays, isAfter, isBefore, format, startOfDay } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
@@ -9,9 +16,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
+import { WhatsAppDispatchDialog } from '@/components/dashboard/WhatsAppDispatchDialog'
 
 export default function Index() {
   const { studies, facilities } = useAppStore()
+  const [waOpen, setWaOpen] = useState(false)
 
   const metrics = useMemo(() => {
     const activeStudies = studies.filter((s) => s.status === 'Ativo')
@@ -54,7 +63,14 @@ export default function Index() {
           <p className="text-muted-foreground mt-1">Bem-vindo ao VetClinical Scheduler.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
+          <Button
+            variant="outline"
+            className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-700"
+            onClick={() => setWaOpen(true)}
+          >
+            <MessageCircle className="mr-2 h-4 w-4" /> Notificar Equipe
+          </Button>
+          <Button variant="outline" asChild className="hidden sm:inline-flex">
             <Link to="/instalacoes">Nova Instalação</Link>
           </Button>
           <Button asChild>
@@ -183,6 +199,8 @@ export default function Index() {
           </CardContent>
         </Card>
       </div>
+
+      <WhatsAppDispatchDialog open={waOpen} onOpenChange={setWaOpen} />
     </div>
   )
 }

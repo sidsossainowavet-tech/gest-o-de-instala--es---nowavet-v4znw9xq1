@@ -95,7 +95,7 @@ export function UserManagement() {
         <div>
           <CardTitle>Controle de Acessos</CardTitle>
           <CardDescription>
-            Gerencie contas de usuários, papéis e permissões de horário de acesso.
+            Gerencie contas de usuários, contatos e permissões de horário de acesso.
           </CardDescription>
         </div>
         <Button onClick={handleAdd}>
@@ -130,6 +130,9 @@ export function UserManagement() {
                         {user.name}
                       </div>
                       <div className="text-xs text-muted-foreground">{user.email}</div>
+                      {user.phone && (
+                        <div className="text-[10px] text-emerald-600 mt-0.5">{user.phone}</div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="bg-slate-50 font-medium">

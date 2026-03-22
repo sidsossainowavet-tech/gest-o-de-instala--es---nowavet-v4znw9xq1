@@ -66,6 +66,7 @@ const INITIAL_USERS: SystemUser[] = [
     id: 'u1',
     name: 'Admin Silva',
     email: 'admin@vetclinical.com',
+    phone: '+55 11 99999-9999',
     role: 'Manager',
     schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=1',
@@ -74,6 +75,7 @@ const INITIAL_USERS: SystemUser[] = [
     id: 'u2',
     name: 'João Técnico',
     email: 'joao@vetclinical.com',
+    phone: '+55 11 98888-8888',
     role: 'Technician',
     schedule: {
       isRestricted: true,
@@ -82,6 +84,24 @@ const INITIAL_USERS: SystemUser[] = [
       endTime: '18:00',
     },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=2',
+  },
+  {
+    id: 'u3',
+    name: 'Dra. Ana Silva',
+    email: 'ana@vetclinical.com',
+    phone: '+55 11 97777-7777',
+    role: 'Researcher',
+    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
+    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=3',
+  },
+  {
+    id: 'u4',
+    name: 'Dr. Carlos Mendes',
+    email: 'carlos@vetclinical.com',
+    phone: '+55 11 96666-6666',
+    role: 'Researcher',
+    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
+    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=4',
   },
 ]
 
@@ -144,6 +164,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         id: Math.random().toString(36).substring(7),
         timestamp: new Date().toISOString(),
         userRole: currentUserRole,
+        userName: currentUser?.name || 'Sistema',
         action,
         entityType,
         entityId,

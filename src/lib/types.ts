@@ -56,6 +56,7 @@ export type AuditLog = {
   id: string
   timestamp: string
   userRole: UserRole
+  userName?: string
   action: 'CREATE' | 'UPDATE' | 'DELETE'
   entityType: 'Study' | 'Facility' | 'User'
   entityId: string
@@ -75,6 +76,7 @@ export type SystemUser = {
   id: string
   name: string
   email: string
+  phone?: string
   role: UserRole
   schedule: AccessSchedule
   avatarUrl?: string
