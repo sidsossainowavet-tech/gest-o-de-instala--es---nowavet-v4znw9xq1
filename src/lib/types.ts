@@ -2,6 +2,7 @@ export type Facility = {
   id: string
   name: string
   capacity: number
+  isUnderMaintenance?: boolean
 }
 
 export type Milestone = {

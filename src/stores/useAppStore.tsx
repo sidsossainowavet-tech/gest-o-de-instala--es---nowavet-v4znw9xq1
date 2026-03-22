@@ -20,9 +20,9 @@ interface AppStoreContextType {
 }
 
 const INITIAL_FACILITIES: Facility[] = [
-  { id: 'f1', name: 'Gatil A', capacity: 20 },
-  { id: 'f2', name: 'Canil Sul', capacity: 40 },
-  { id: 'f3', name: 'Biotério Central', capacity: 100 },
+  { id: 'f1', name: 'Gatil A', capacity: 20, isUnderMaintenance: false },
+  { id: 'f2', name: 'Canil Sul', capacity: 40, isUnderMaintenance: false },
+  { id: 'f3', name: 'Biotério Central', capacity: 100, isUnderMaintenance: true },
 ]
 
 const INITIAL_STUDIES: Study[] = [
@@ -41,7 +41,6 @@ const INITIAL_STUDIES: Study[] = [
       { id: 'm1', label: 'Aclimatação', dayOffset: -7 },
       { id: 'm2', label: 'Primeira Dose', dayOffset: 0 },
     ],
-    attachments: [],
   },
   {
     id: 's2',
@@ -55,19 +54,6 @@ const INITIAL_STUDIES: Study[] = [
     d0Date: null,
     investigator: 'Dr. Carlos Mendes',
     milestones: [{ id: 'm4', label: 'Chegada', dayOffset: -3 }],
-    attachments: [],
-  },
-]
-
-const INITIAL_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: 'log1',
-    timestamp: new Date(Date.now() - 86400000).toISOString(),
-    userRole: 'Manager',
-    action: 'CREATE',
-    entityType: 'Study',
-    entityId: 's1',
-    details: 'Estudo EST-2024-001 criado no sistema.',
   },
 ]
 
@@ -98,7 +84,7 @@ const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [facilities, setFacilities] = useState<Facility[]>(INITIAL_FACILITIES)
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS)
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
   const [users, setUsers] = useState<SystemUser[]>(INITIAL_USERS)
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>('Manager')
 
@@ -128,17 +114,43 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
-    logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
+    logAction(
+      'CREATE',
+      'Facility',
+      facility.id,
+      `Instalação ${facility.name} criada.`,
+      undefined,
+      JSON.stringify({
+        capacity: facility.capacity,
+        isUnderMaintenance: facility.isUnderMaintenance,
+      }),
+    )
   }
+
   const updateFacility = (facility: Facility) => {
+    const old = facilities.find((f) => f.id === facility.id)
     setFacilities((prev) => prev.map((f) => (f.id === facility.id ? facility : f)))
-    logAction('UPDATE', 'Facility', facility.id, `Instalação ${facility.name} atualizada.`)
+    logAction(
+      'UPDATE',
+      'Facility',
+      facility.id,
+      `Instalação ${facility.name} atualizada.`,
+      old
+        ? JSON.stringify({ capacity: old.capacity, isUnderMaintenance: !!old.isUnderMaintenance })
+        : undefined,
+      JSON.stringify({
+        capacity: facility.capacity,
+        isUnderMaintenance: !!facility.isUnderMaintenance,
+      }),
+    )
   }
+
   const deleteFacility = (id: string) => {
     const old = facilities.find((f) => f.id === id)
     setFacilities((prev) => prev.filter((f) => f.id !== id))
     if (old) logAction('DELETE', 'Facility', id, `Instalação ${old.name} excluída.`)
   }
+
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
     logAction(
@@ -150,6 +162,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       JSON.stringify({ status: study.status, animals: study.animalsTotal }),
     )
   }
+
   const updateStudy = (study: Study) => {
     const old = studies.find((s) => s.id === study.id)
     setStudies((prev) => prev.map((s) => (s.id === study.id ? study : s)))
@@ -162,6 +175,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       JSON.stringify({ status: study.status }),
     )
   }
+
   const deleteStudy = (id: string) => {
     const old = studies.find((s) => s.id === id)
     setStudies((prev) => prev.filter((s) => s.id !== id))
@@ -172,10 +186,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setUsers((prev) => [...prev, user])
     logAction('CREATE', 'User', user.id, `Usuário ${user.name} criado.`)
   }
+
   const updateUser = (user: SystemUser) => {
     setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
     logAction('UPDATE', 'User', user.id, `Usuário ${user.name} atualizado.`)
   }
+
   const deleteUser = (id: string) => {
     const old = users.find((u) => u.id === id)
     setUsers((prev) => prev.filter((u) => u.id !== id))

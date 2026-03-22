@@ -133,7 +133,13 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
                       <div className="w-32 sm:w-48 shrink-0 p-3 border-r bg-muted/10 flex flex-col justify-center">
                         <div className="font-semibold text-sm line-clamp-1">{facility.name}</div>
                         <div className="text-xs text-muted-foreground">
-                          Capacidade: {facility.capacity}
+                          {facility.isUnderMaintenance ? (
+                            <span className="text-destructive font-medium">
+                              Manutenção (0 vagas)
+                            </span>
+                          ) : (
+                            <span>Capacidade: {facility.capacity}</span>
+                          )}
                         </div>
                       </div>
                       <div className="flex-1 relative min-h-[60px] py-3">
@@ -210,7 +216,8 @@ export function GanttChart({ facilities, studies }: GanttChartProps) {
                                       <span className="font-semibold text-muted-foreground">
                                         Animais:
                                       </span>{' '}
-                                      {study.animalsTotal} / {facility.capacity} vagas
+                                      {study.animalsTotal} /{' '}
+                                      {facility.isUnderMaintenance ? 0 : facility.capacity} vagas
                                     </p>
                                     <p>
                                       <span className="font-semibold text-muted-foreground">
