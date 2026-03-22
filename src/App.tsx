@@ -10,8 +10,11 @@ import Reports from './pages/Reports'
 import AuditLogs from './pages/AuditLogs'
 import Analytics from './pages/Analytics'
 import Settings from './pages/Settings'
+import Users from './pages/Users'
 import NotFound from './pages/NotFound'
 import Login from './pages/Login'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AppStoreProvider } from './stores/useAppStore'
 
@@ -23,6 +26,9 @@ const App = () => (
         <Sonner />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/esqueci-a-senha" element={<ForgotPassword />} />
+          <Route path="/redefinir-senha" element={<ResetPassword />} />
+
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<Index />} />
@@ -31,9 +37,11 @@ const App = () => (
               <Route path="/relatorios" element={<Reports />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/auditoria" element={<AuditLogs />} />
+              <Route path="/usuarios" element={<Users />} />
               <Route path="/settings" element={<Settings />} />
             </Route>
           </Route>
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </TooltipProvider>

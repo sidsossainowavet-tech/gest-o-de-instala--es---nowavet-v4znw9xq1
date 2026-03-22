@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Edit2, Trash2, Clock, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { Plus, Edit2, Trash2, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import useAppStore from '@/stores/useAppStore'
 import { SystemUser } from '@/lib/types'
@@ -18,7 +18,7 @@ import { UserFormDialog } from './UserFormDialog'
 import { cn } from '@/lib/utils'
 
 export function UserManagement() {
-  const { users, addUser, updateUser, deleteUser, currentUserRole } = useAppStore()
+  const { users, addUser, updateUser, deleteUser } = useAppStore()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null)
 
@@ -43,7 +43,11 @@ export function UserManagement() {
     const payload: SystemUser = {
       id: editingUser ? editingUser.id : Math.random().toString(36).substring(7),
       ...data,
+      avatarUrl:
+        editingUser?.avatarUrl ||
+        `https://img.usecurling.com/ppl/thumbnail?seed=${Math.floor(Math.random() * 100)}`,
     }
+
     if (editingUser) {
       updateUser(payload)
       toast.success('Usuário atualizado com sucesso.')
@@ -77,13 +81,21 @@ export function UserManagement() {
     return { label: 'No Horário', indicator: 'bg-emerald-500', summary }
   }
 
+  const roleMap: Record<string, string> = {
+    Manager: 'Administrador',
+    Viewer: 'Apenas Leitura',
+    Researcher: 'Pesquisador',
+    Technician: 'Técnico',
+    Intern: 'Estagiário',
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle>Controle de Acessos</CardTitle>
           <CardDescription>
-            Gerencie usuários, papéis e permissões de horário de acesso.
+            Gerencie contas de usuários, papéis e permissões de horário de acesso.
           </CardDescription>
         </div>
         <Button onClick={handleAdd}>
@@ -120,8 +132,8 @@ export function UserManagement() {
                       <div className="text-xs text-muted-foreground">{user.email}</div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="bg-slate-50">
-                        {user.role}
+                      <Badge variant="outline" className="bg-slate-50 font-medium">
+                        {roleMap[user.role] || user.role}
                       </Badge>
                     </TableCell>
                     <TableCell>

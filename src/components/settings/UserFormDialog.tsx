@@ -42,8 +42,8 @@ const DAYS = [
 
 const formSchema = z
   .object({
-    name: z.string().min(1, 'Nome é obrigatório'),
-    email: z.string().email('Email inválido'),
+    name: z.string().min(1, 'O Nome Completo é obrigatório'),
+    email: z.string().min(1, 'O Email é obrigatório').email('Formato de email inválido'),
     password: z.string().optional(),
     role: z.enum(['Manager', 'Researcher', 'Intern', 'Technician', 'Viewer']),
     schedule: z.object({
@@ -139,7 +139,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                   <FormItem>
                     <FormLabel>Nome Completo</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <Input placeholder="João da Silva" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -152,7 +152,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input type="email" {...field} />
+                      <Input type="email" placeholder="joao@vetclinical.com" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -165,9 +165,9 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Senha {user && '(opcional)'}</FormLabel>
+                    <FormLabel>Senha {user && '(opcional para manter)'}</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <Input type="password" placeholder="Mínimo 8 caracteres" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -178,7 +178,7 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                 name="role"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Papel / Poderes</FormLabel>
+                    <FormLabel>Papel de Acesso</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -186,11 +186,11 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Manager">Administrador (Manager)</SelectItem>
+                        <SelectItem value="Manager">Administrador</SelectItem>
+                        <SelectItem value="Viewer">Apenas Leitura</SelectItem>
                         <SelectItem value="Researcher">Pesquisador</SelectItem>
                         <SelectItem value="Technician">Técnico</SelectItem>
                         <SelectItem value="Intern">Estagiário</SelectItem>
-                        <SelectItem value="Viewer">Visualizador</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />

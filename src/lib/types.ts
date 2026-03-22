@@ -77,4 +77,5 @@ export type SystemUser = {
   email: string
   role: UserRole
   schedule: AccessSchedule
+  avatarUrl?: string
 }

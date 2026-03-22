@@ -68,6 +68,7 @@ const INITIAL_USERS: SystemUser[] = [
     email: 'admin@vetclinical.com',
     role: 'Manager',
     schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
+    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=1',
   },
   {
     id: 'u2',
@@ -80,6 +81,7 @@ const INITIAL_USERS: SystemUser[] = [
       startTime: '08:00',
       endTime: '18:00',
     },
+    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=2',
   },
 ]
 

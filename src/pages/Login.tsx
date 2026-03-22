@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { Stethoscope } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,6 @@ export default function Login() {
 
     setIsLoading(true)
 
-    // Simulate network request
     setTimeout(() => {
       login(email)
       setIsLoading(false)
@@ -102,9 +101,12 @@ export default function Login() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Senha de acesso</Label>
-                  <a href="#" className="text-xs font-medium text-primary hover:underline">
-                    Esqueceu a senha?
-                  </a>
+                  <Link
+                    to="/esqueci-a-senha"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Esqueci minha senha
+                  </Link>
                 </div>
                 <Input
                   id="password"

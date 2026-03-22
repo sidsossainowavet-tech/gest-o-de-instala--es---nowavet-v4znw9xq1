@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   PieChart,
   Settings,
+  Users,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -35,6 +36,7 @@ export default function AppSidebar() {
   ]
 
   if (currentUserRole === 'Manager') {
+    items.push({ title: 'Usuários', url: '/usuarios', icon: Users })
     items.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
     items.push({ title: 'Configurações', url: '/settings', icon: Settings })
   }

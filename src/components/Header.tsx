@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import useAppStore from '@/stores/useAppStore'
 
 export default function Header() {
@@ -52,6 +52,9 @@ export default function Header() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full ml-1 sm:ml-2">
               <Avatar className="h-9 w-9 border border-border">
+                {currentUser?.avatarUrl && (
+                  <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />
+                )}
                 <AvatarFallback className="bg-primary/10 text-primary font-medium text-xs">
                   {currentUser ? getInitials(currentUser.name) : <User className="h-4 w-4" />}
                 </AvatarFallback>
@@ -78,7 +81,7 @@ export default function Header() {
               onClick={() => setCurrentUserRole('Manager')}
               className="justify-between cursor-pointer"
             >
-              Manager
+              Administrador
               {currentUserRole === 'Manager' && (
                 <span className="h-2 w-2 rounded-full bg-primary" />
               )}
@@ -87,17 +90,17 @@ export default function Header() {
               onClick={() => setCurrentUserRole('Researcher')}
               className="justify-between cursor-pointer"
             >
-              Researcher
+              Pesquisador
               {currentUserRole === 'Researcher' && (
                 <span className="h-2 w-2 rounded-full bg-primary" />
               )}
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => setCurrentUserRole('Intern')}
+              onClick={() => setCurrentUserRole('Viewer')}
               className="justify-between cursor-pointer"
             >
-              Intern
-              {currentUserRole === 'Intern' && <span className="h-2 w-2 rounded-full bg-primary" />}
+              Apenas Leitura
+              {currentUserRole === 'Viewer' && <span className="h-2 w-2 rounded-full bg-primary" />}
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />
