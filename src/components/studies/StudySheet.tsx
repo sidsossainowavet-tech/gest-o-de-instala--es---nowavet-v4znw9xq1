@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Mail, Plus, Trash2 } from 'lucide-react'
+import { Mail, Plus, Trash2, Calendar as CalendarIcon, Download } from 'lucide-react'
 import { format, addDays } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { toast } from 'sonner'
 
+import useAppStore from '@/stores/useAppStore'
 import { Study, Milestone, Facility } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,6 +52,7 @@ const emptyStudy: Partial<Study> = {
   status: 'Planejado',
   investigator: '',
   milestones: [],
+  attachments: [],
 }
 
 export function StudySheet({
@@ -62,6 +63,9 @@ export function StudySheet({
   allStudies,
   onSave,
 }: StudySheetProps) {
+  const { currentUserRole } = useAppStore()
+  const isIntern = currentUserRole === 'Intern'
+
   const [formData, setFormData] = useState<Partial<Study>>(emptyStudy)
   const [d0Date, setD0Date] = useState<Date | null>(null)
 
@@ -109,7 +113,7 @@ export function StudySheet({
     if (formData.status === 'Ativo' && selectedFacility) {
       if (currentOccupied + Number(animalsTotal) > selectedFacility.capacity) {
         toast.error(
-          `Conflito de Capacidade! ${selectedFacility.name} suporta apenas ${selectedFacility.capacity} animais (restam ${selectedFacility.capacity - currentOccupied}).`,
+          `Conflito de Capacidade! ${selectedFacility.name} suporta apenas ${selectedFacility.capacity} animais.`,
         )
         return
       }
@@ -123,6 +127,7 @@ export function StudySheet({
       animalsMale: Number(animalsMale),
       animalsFemale: Number(animalsFemale),
       milestones: formData.milestones || [],
+      attachments: formData.attachments || [],
     })
 
     toast.success('Estudo salvo com sucesso.')
@@ -145,6 +150,23 @@ export function StudySheet({
     setNewMSDay('')
   }
 
+  const handleExportICS = () => {
+    if (!study || !d0Date) return
+    let ics = 'BEGIN:VCALENDAR\nVERSION:2.0\n'
+    ;(formData.milestones || []).forEach((m) => {
+      const mD = addDays(d0Date, m.dayOffset)
+      const st = format(mD, "yyyyMMdd'T'100000")
+      const en = format(mD, "yyyyMMdd'T'110000")
+      ics += `BEGIN:VEVENT\nDTSTART:${st}\nDTEND:${en}\nSUMMARY:${formData.number} - ${m.label}\nLOCATION:${selectedFacility?.name || ''}\nEND:VEVENT\n`
+    })
+    ics += 'END:VCALENDAR'
+    const l = document.createElement('a')
+    l.href = window.URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
+    l.download = `${formData.number}_agenda.ics`
+    l.click()
+    toast.success('Calendário (.ics) exportado!')
+  }
+
   const removeMilestone = (id: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -152,24 +174,19 @@ export function StudySheet({
     }))
   }
 
-  const sendEmail = () => {
-    toast.success('Cronograma enviado por e-mail para a equipe do estudo!')
-  }
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="sm:max-w-xl md:max-w-2xl overflow-y-auto w-full">
         <SheetHeader className="pb-4">
-          <SheetTitle>{study ? 'Editar Estudo' : 'Novo Estudo Clínico'}</SheetTitle>
-          <SheetDescription>
-            Configure as informações gerais e o cronograma do estudo.
-          </SheetDescription>
+          <SheetTitle>{study ? 'Detalhes do Estudo' : 'Novo Estudo Clínico'}</SheetTitle>
+          <SheetDescription>Informações gerais, cronograma e documentos anexos.</SheetDescription>
         </SheetHeader>
 
         <Tabs defaultValue="geral" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="geral">Dados Gerais</TabsTrigger>
-            <TabsTrigger value="cronograma">Cronograma Relativo</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="geral">Geral</TabsTrigger>
+            <TabsTrigger value="cronograma">Cronograma</TabsTrigger>
+            <TabsTrigger value="documentos">Documentos</TabsTrigger>
           </TabsList>
 
           <TabsContent value="geral" className="space-y-4 pt-4">
@@ -180,6 +197,7 @@ export function StudySheet({
                   value={formData.number}
                   onChange={(e) => setFormData({ ...formData, number: e.target.value })}
                   placeholder="EST-000"
+                  disabled={isIntern}
                 />
               </div>
               <div className="space-y-2">
@@ -188,6 +206,7 @@ export function StudySheet({
                   value={formData.ceua}
                   onChange={(e) => setFormData({ ...formData, ceua: e.target.value })}
                   placeholder="CEUA-123"
+                  disabled={isIntern}
                 />
               </div>
             </div>
@@ -198,18 +217,20 @@ export function StudySheet({
                 value={formData.investigator}
                 onChange={(e) => setFormData({ ...formData, investigator: e.target.value })}
                 placeholder="Nome do responsável"
+                disabled={isIntern}
               />
             </div>
 
             <div className="grid grid-cols-3 gap-4 p-4 border rounded-md bg-muted/30">
               <div className="space-y-2">
-                <Label>Total de Animais</Label>
+                <Label>Total Animais</Label>
                 <Input
                   type="number"
                   value={formData.animalsTotal || ''}
                   onChange={(e) =>
                     setFormData({ ...formData, animalsTotal: Number(e.target.value) })
                   }
+                  disabled={isIntern}
                 />
               </div>
               <div className="space-y-2">
@@ -220,6 +241,7 @@ export function StudySheet({
                   onChange={(e) =>
                     setFormData({ ...formData, animalsMale: Number(e.target.value) })
                   }
+                  disabled={isIntern}
                 />
               </div>
               <div className="space-y-2">
@@ -230,34 +252,28 @@ export function StudySheet({
                   onChange={(e) =>
                     setFormData({ ...formData, animalsFemale: Number(e.target.value) })
                   }
+                  disabled={isIntern}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Instalação (Vagas disponiveis)</Label>
+                <Label>Instalação</Label>
                 <Select
                   value={formData.facilityId}
                   onValueChange={(v) => setFormData({ ...formData, facilityId: v })}
+                  disabled={isIntern}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {facilities.map((f) => {
-                      const occ = allStudies
-                        .filter(
-                          (s) =>
-                            s.status === 'Ativo' && s.facilityId === f.id && s.id !== formData.id,
-                        )
-                        .reduce((acc, s) => acc + s.animalsTotal, 0)
-                      return (
-                        <SelectItem key={f.id} value={f.id}>
-                          {f.name} ({f.capacity - occ} livres)
-                        </SelectItem>
-                      )
-                    })}
+                    {facilities.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -266,6 +282,7 @@ export function StudySheet({
                 <Select
                   value={formData.status}
                   onValueChange={(v) => setFormData({ ...formData, status: v as Study['status'] })}
+                  disabled={isIntern}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -283,41 +300,60 @@ export function StudySheet({
           <TabsContent value="cronograma" className="space-y-6 pt-4">
             <div className="flex flex-col sm:flex-row gap-4 items-end bg-accent/30 p-4 rounded-lg border border-accent">
               <div className="space-y-2 flex-1">
-                <Label>Definir Data Base (Dia 0)</Label>
-                <DatePicker date={d0Date} setDate={setD0Date} className="w-full" />
+                <Label>Data Base (Dia 0)</Label>
+                <DatePicker
+                  date={d0Date}
+                  setDate={setD0Date}
+                  className="w-full"
+                  disabled={isIntern}
+                />
               </div>
-              <Button
-                variant="secondary"
-                onClick={sendEmail}
-                disabled={!study}
-                className="w-full sm:w-auto"
-              >
-                <Mail className="mr-2 h-4 w-4" /> Enviar por E-mail
-              </Button>
+              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                <Button
+                  variant="outline"
+                  onClick={handleExportICS}
+                  disabled={!study || !d0Date}
+                  className="flex-1 sm:flex-none"
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" /> .ics
+                </Button>
+                {!isIntern && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => toast.success('Cronograma enviado por e-mail para a equipe!')}
+                    disabled={!study}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <Mail className="mr-2 h-4 w-4" /> Notificar
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="space-y-4">
-              <div className="flex items-end gap-2">
-                <div className="space-y-2 w-24 shrink-0">
-                  <Label>Dia (ex: -7, 0)</Label>
-                  <Input
-                    type="number"
-                    value={newMSDay}
-                    onChange={(e) => setNewMSDay(e.target.value)}
-                  />
+              {!isIntern && (
+                <div className="flex items-end gap-2">
+                  <div className="space-y-2 w-24 shrink-0">
+                    <Label>Dia</Label>
+                    <Input
+                      type="number"
+                      value={newMSDay}
+                      onChange={(e) => setNewMSDay(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2 flex-1">
+                    <Label>Evento</Label>
+                    <Input
+                      placeholder="Ex: Início do Tratamento"
+                      value={newMSLabel}
+                      onChange={(e) => setNewMSLabel(e.target.value)}
+                    />
+                  </div>
+                  <Button onClick={addMilestone} variant="outline" className="shrink-0">
+                    <Plus className="h-4 w-4" />
+                  </Button>
                 </div>
-                <div className="space-y-2 flex-1">
-                  <Label>Descrição do Evento</Label>
-                  <Input
-                    placeholder="Ex: Início do Tratamento"
-                    value={newMSLabel}
-                    onChange={(e) => setNewMSLabel(e.target.value)}
-                  />
-                </div>
-                <Button onClick={addMilestone} variant="outline" className="shrink-0">
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
+              )}
 
               <div className="border rounded-md">
                 <Table>
@@ -325,14 +361,17 @@ export function StudySheet({
                     <TableRow>
                       <TableHead className="w-20">Dia</TableHead>
                       <TableHead>Evento</TableHead>
-                      <TableHead className="w-32">Data Calendário</TableHead>
-                      <TableHead className="w-16"></TableHead>
+                      <TableHead className="w-32">Data</TableHead>
+                      {!isIntern && <TableHead className="w-16"></TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!formData.milestones || formData.milestones.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                        <TableCell
+                          colSpan={isIntern ? 3 : 4}
+                          className="text-center text-muted-foreground h-24"
+                        >
                           Nenhum evento adicionado.
                         </TableCell>
                       </TableRow>
@@ -346,16 +385,18 @@ export function StudySheet({
                           <TableCell className="text-muted-foreground">
                             {d0Date ? format(addDays(d0Date, m.dayOffset), 'dd/MM/yyyy') : '-'}
                           </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeMilestone(m.id)}
-                              className="h-8 w-8 text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
+                          {!isIntern && (
+                            <TableCell>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeMilestone(m.id)}
+                                className="h-8 w-8 text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          )}
                         </TableRow>
                       ))
                     )}
@@ -364,13 +405,109 @@ export function StudySheet({
               </div>
             </div>
           </TabsContent>
+
+          <TabsContent value="documentos" className="space-y-4 pt-4">
+            <div className="flex items-center gap-4">
+              <Input
+                type="file"
+                accept=".pdf"
+                id="file-upload"
+                className="max-w-xs"
+                disabled={isIntern}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  const fileInput = document.getElementById('file-upload') as HTMLInputElement
+                  if (fileInput && fileInput.files && fileInput.files[0]) {
+                    const file = fileInput.files[0]
+                    setFormData((prev) => ({
+                      ...prev,
+                      attachments: [
+                        ...(prev.attachments || []),
+                        {
+                          id: Math.random().toString(36).substring(7),
+                          name: file.name,
+                          url: URL.createObjectURL(file),
+                          uploadedAt: new Date().toISOString(),
+                        },
+                      ],
+                    }))
+                    toast.success('Documento anexado com sucesso!')
+                    fileInput.value = ''
+                  } else {
+                    toast.error('Selecione um arquivo PDF primeiro.')
+                  }
+                }}
+                disabled={isIntern}
+              >
+                Upload
+              </Button>
+            </div>
+
+            <div className="border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Arquivo</TableHead>
+                    <TableHead>Data de Envio</TableHead>
+                    <TableHead className="w-16"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {!formData.attachments || formData.attachments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                        Nenhum documento anexado.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    formData.attachments.map((doc) => (
+                      <TableRow key={doc.id}>
+                        <TableCell className="font-medium text-primary">
+                          <a
+                            href={doc.url}
+                            download={doc.name}
+                            className="flex items-center gap-2 hover:underline"
+                          >
+                            <Download className="h-3 w-3" /> {doc.name}
+                          </a>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {format(new Date(doc.uploadedAt), 'dd/MM/yyyy HH:mm')}
+                        </TableCell>
+                        <TableCell>
+                          {!isIntern && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive"
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  attachments: prev.attachments?.filter((a) => a.id !== doc.id),
+                                }))
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </TabsContent>
         </Tabs>
 
         <SheetFooter className="pt-8">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancelar
+            {isIntern ? 'Fechar' : 'Cancelar'}
           </Button>
-          <Button onClick={handleSave}>Salvar Estudo</Button>
+          {!isIntern && <Button onClick={handleSave}>Salvar Estudo</Button>}
         </SheetFooter>
       </SheetContent>
     </Sheet>

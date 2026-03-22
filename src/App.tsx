@@ -7,6 +7,7 @@ import Index from './pages/Index'
 import Facilities from './pages/Facilities'
 import Studies from './pages/Studies'
 import Reports from './pages/Reports'
+import AuditLogs from './pages/AuditLogs'
 import NotFound from './pages/NotFound'
 import { AppStoreProvider } from './stores/useAppStore'
 
@@ -22,6 +23,7 @@ const App = () => (
             <Route path="/instalacoes" element={<Facilities />} />
             <Route path="/estudos" element={<Studies />} />
             <Route path="/relatorios" element={<Reports />} />
+            <Route path="/auditoria" element={<AuditLogs />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

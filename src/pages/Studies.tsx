@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Edit2, Calendar as CalendarIcon } from 'lucide-react'
+import { Plus, Edit2, Calendar as CalendarIcon, Trash2, Eye } from 'lucide-react'
 import { format } from 'date-fns'
 
 import useAppStore from '@/stores/useAppStore'
@@ -18,9 +18,12 @@ import {
 import { StudySheet } from '@/components/studies/StudySheet'
 
 export default function Studies() {
-  const { studies, facilities, addStudy, updateStudy } = useAppStore()
+  const { studies, facilities, addStudy, updateStudy, deleteStudy, currentUserRole } = useAppStore()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedStudy, setSelectedStudy] = useState<Study | null>(null)
+
+  const isIntern = currentUserRole === 'Intern'
+  const isManager = currentUserRole === 'Manager'
 
   const handleEdit = (study: Study) => {
     setSelectedStudy(study)
@@ -77,9 +80,11 @@ export default function Studies() {
             Gerencie as aprovações, alocação animal e cronogramas relativos.
           </p>
         </div>
-        <Button onClick={handleNew}>
-          <Plus className="mr-2 h-4 w-4" /> Novo Estudo
-        </Button>
+        {!isIntern && (
+          <Button onClick={handleNew}>
+            <Plus className="mr-2 h-4 w-4" /> Novo Estudo
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -135,10 +140,31 @@ export default function Studies() {
                         <span className="text-sm text-muted-foreground italic">Não definido</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap">
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(study)}>
-                        <Edit2 className="h-4 w-4 mr-2" /> Editar
+                        {isIntern ? (
+                          <>
+                            <Eye className="h-4 w-4 sm:mr-2" />
+                            <span className="hidden sm:inline">Ver</span>
+                          </>
+                        ) : (
+                          <>
+                            <Edit2 className="h-4 w-4 sm:mr-2" />
+                            <span className="hidden sm:inline">Editar</span>
+                          </>
+                        )}
                       </Button>
+                      {isManager && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive ml-2"
+                          onClick={() => deleteStudy(study.id)}
+                        >
+                          <Trash2 className="h-4 w-4 sm:mr-2" />{' '}
+                          <span className="hidden sm:inline">Excluir</span>
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

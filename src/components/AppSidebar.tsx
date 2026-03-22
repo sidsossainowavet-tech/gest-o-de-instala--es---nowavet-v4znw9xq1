@@ -4,8 +4,8 @@ import {
   TestTube,
   Building2,
   BarChart2,
-  Settings,
   Stethoscope,
+  ShieldAlert,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -18,16 +18,22 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-
-const items = [
-  { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
-  { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
-  { title: 'Instalações', url: '/instalacoes', icon: Building2 },
-  { title: 'Relatórios', url: '/relatorios', icon: BarChart2 },
-]
+import useAppStore from '@/stores/useAppStore'
 
 export default function AppSidebar() {
   const location = useLocation()
+  const { currentUserRole } = useAppStore()
+
+  const items = [
+    { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
+    { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
+    { title: 'Instalações', url: '/instalacoes', icon: Building2 },
+    { title: 'Relatórios', url: '/relatorios', icon: BarChart2 },
+  ]
+
+  if (currentUserRole === 'Manager') {
+    items.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
+  }
 
   return (
     <Sidebar>

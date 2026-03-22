@@ -12,14 +12,16 @@ interface DatePickerProps {
   date?: Date | null
   setDate: (date?: Date) => void
   className?: string
+  disabled?: boolean
 }
 
-export function DatePicker({ date, setDate, className }: DatePickerProps) {
+export function DatePicker({ date, setDate, className, disabled }: DatePickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant={'outline'}
+          disabled={disabled}
           className={cn(
             'w-[240px] justify-start text-left font-normal',
             !date && 'text-muted-foreground',
