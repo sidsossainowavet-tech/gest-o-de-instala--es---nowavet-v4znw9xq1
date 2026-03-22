@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   TestTube,
   Building2,
+  Building,
   BarChart2,
   Stethoscope,
   ShieldAlert,
@@ -43,7 +44,8 @@ export default function AppSidebar() {
     { title: 'Visão Geral', url: '/', icon: LayoutDashboard },
     { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
     { title: 'Instalações', url: '/instalacoes', icon: Building2 },
-    { title: 'Relatórios', url: '/relatorios', icon: BarChart2 },
+    { title: 'Relatório Estruturas', url: '/relatorio-estruturas', icon: Building },
+    { title: 'Relatórios Gerais', url: '/relatorios', icon: BarChart2 },
     { title: 'Analytics', url: '/analytics', icon: PieChart },
   ]
 

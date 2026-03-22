@@ -44,6 +44,7 @@ export type Study = {
   animalsFemale: number
   facilityId: string
   status: 'Planejado' | 'Ativo' | 'Concluído'
+  conclusionDate?: string | null
   d0Date: string | null
   milestones: Milestone[]
   investigator: string

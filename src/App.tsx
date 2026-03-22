@@ -17,6 +17,7 @@ import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import ProtectedRoute from './components/ProtectedRoute'
+import PhysicalCapacityReport from './pages/PhysicalCapacityReport'
 import { AppStoreProvider } from './stores/useAppStore'
 
 const App = () => (
@@ -35,6 +36,7 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/instalacoes" element={<Facilities />} />
               <Route path="/estudos" element={<Studies />} />
+              <Route path="/relatorio-estruturas" element={<PhysicalCapacityReport />} />
               <Route path="/relatorios" element={<Reports />} />
               <Route path="/capacidade" element={<CapacityPlanning />} />
               <Route path="/analytics" element={<Analytics />} />

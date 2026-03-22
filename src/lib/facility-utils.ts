@@ -1,10 +1,38 @@
 import { Facility, Study } from '@/lib/types'
+import { differenceInDays } from 'date-fns'
+
+export function isStudyQuarantined(study: Study, date: Date = new Date()): boolean {
+  if (study.status !== 'Concluído' || !study.conclusionDate) return false
+  const conclusion = new Date(study.conclusionDate)
+  const diff = differenceInDays(date, conclusion)
+  return diff >= 0 && diff <= 5
+}
+
+export function isStudyActiveOrQuarantined(study: Study, date: Date = new Date()): boolean {
+  if (study.status === 'Ativo') return true
+  if (study.status === 'Concluído') {
+    return isStudyQuarantined(study, date)
+  }
+  return false
+}
+
+export function getFacilityOccupancy(
+  facilityId: string,
+  studies: Study[],
+  date: Date = new Date(),
+) {
+  const occupyingStudies = studies.filter(
+    (s) => s.facilityId === facilityId && isStudyActiveOrQuarantined(s, date),
+  )
+  const occupied = occupyingStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
+  const activeCount = occupyingStudies.filter((s) => s.status === 'Ativo').length
+  const quarantinedCount = occupyingStudies.length - activeCount
+
+  return { occupied, activeCount, quarantinedCount }
+}
 
 export function getFacilityStats(facility: Facility, studies: Study[]) {
-  const activeStudies = studies.filter((s) => s.status === 'Ativo' && s.facilityId === facility.id)
-  const occupied = activeStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
-
-  const activeStudiesCount = activeStudies.length
+  const { occupied, activeCount } = getFacilityOccupancy(facility.id, studies)
 
   const effectiveCapacity = facility.isUnderMaintenance ? 0 : facility.capacity
 
@@ -21,5 +49,12 @@ export function getFacilityStats(facility: Facility, studies: Study[]) {
     }
   }
 
-  return { occupied, activeStudiesCount, effectiveCapacity, perc, isBlocked, suggestion }
+  return {
+    occupied,
+    activeStudiesCount: activeCount,
+    effectiveCapacity,
+    perc,
+    isBlocked,
+    suggestion,
+  }
 }

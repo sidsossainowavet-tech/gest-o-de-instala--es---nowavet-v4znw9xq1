@@ -31,6 +31,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { toast } from 'sonner'
+import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 
 export default function Reports() {
   const { facilities, studies, monthlyCapacities } = useAppStore()
@@ -40,12 +41,12 @@ export default function Reports() {
   const facilityChartData = useMemo(() => {
     return facilities.map((f) => {
       const occupied = studies
-        .filter((s) => s.status === 'Ativo' && s.facilityId === f.id)
+        .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
         .reduce((acc, s) => acc + s.animalsTotal, 0)
       return {
         name: f.name,
         used: occupied,
-        free: f.capacity - occupied,
+        free: Math.max(0, f.capacity - occupied),
       }
     })
   }, [facilities, studies])

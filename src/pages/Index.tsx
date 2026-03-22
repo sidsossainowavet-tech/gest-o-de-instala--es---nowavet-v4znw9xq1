@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { WhatsAppDispatchDialog } from '@/components/dashboard/WhatsAppDispatchDialog'
+import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 
 export default function Index() {
   const { studies, facilities } = useAppStore()
@@ -24,14 +25,16 @@ export default function Index() {
 
   const metrics = useMemo(() => {
     const activeStudies = studies.filter((s) => s.status === 'Ativo')
+    const occupyingStudies = studies.filter((s) => isStudyActiveOrQuarantined(s))
+
     const totalCapacity = facilities.reduce((acc, f) => acc + f.capacity, 0)
-    const occupiedCapacity = activeStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
+    const occupiedCapacity = occupyingStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
 
     return {
       activeCount: activeStudies.length,
       occupancyPercentage:
         totalCapacity > 0 ? Math.round((occupiedCapacity / totalCapacity) * 100) : 0,
-      freeSlots: totalCapacity - occupiedCapacity,
+      freeSlots: Math.max(0, totalCapacity - occupiedCapacity),
     }
   }, [studies, facilities])
 
@@ -169,9 +172,10 @@ export default function Index() {
           <CardContent className="space-y-6">
             {facilities.map((facility) => {
               const occupied = studies
-                .filter((s) => s.status === 'Ativo' && s.facilityId === facility.id)
+                .filter((s) => s.facilityId === facility.id && isStudyActiveOrQuarantined(s))
                 .reduce((acc, s) => acc + s.animalsTotal, 0)
-              const perc = Math.round((occupied / facility.capacity) * 100)
+              const perc =
+                facility.capacity > 0 ? Math.round((occupied / facility.capacity) * 100) : 0
               const isFull = perc >= 100
 
               return (

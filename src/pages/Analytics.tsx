@@ -19,6 +19,7 @@ import {
 import { ChartContainer, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart'
 import useAppStore from '@/stores/useAppStore'
 import { GanttChart } from '@/components/GanttChart'
+import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
 
 export default function Analytics() {
   const { facilities, studies } = useAppStore()
@@ -42,7 +43,7 @@ export default function Analytics() {
           capacity += f.capacity
           const randomFactor = i === 0 ? 1 : 0.6 + Math.random() * 0.4
           const currentOccupied = studies
-            .filter((s) => s.status === 'Ativo' && s.facilityId === f.id)
+            .filter((s) => s.facilityId === f.id && isStudyActiveOrQuarantined(s))
             .reduce((acc, s) => acc + s.animalsTotal, 0)
 
           occupancy += i === 0 ? currentOccupied : Math.round(currentOccupied * randomFactor)

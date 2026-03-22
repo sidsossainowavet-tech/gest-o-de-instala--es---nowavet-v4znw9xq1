@@ -48,6 +48,7 @@ import {
   SheetFooter,
 } from '@/components/ui/sheet'
 import { ScheduleImportDialog } from './ScheduleImportDialog'
+import { isStudyActiveOrQuarantined, isStudyQuarantined } from '@/lib/facility-utils'
 
 interface StudySheetProps {
   open: boolean
@@ -104,7 +105,10 @@ export function StudySheet({
     if (!formData.facilityId) return 0
     return allStudies
       .filter(
-        (s) => s.status === 'Ativo' && s.facilityId === formData.facilityId && s.id !== formData.id,
+        (s) =>
+          s.facilityId === formData.facilityId &&
+          s.id !== formData.id &&
+          isStudyActiveOrQuarantined(s),
       )
       .reduce((acc, s) => acc + s.animalsTotal, 0)
   }, [formData.facilityId, formData.id, allStudies])
@@ -147,10 +151,27 @@ export function StudySheet({
       return
     }
 
-    if (formData.status === 'Ativo' && selectedFacility) {
-      if (currentOccupied + Number(animalsTotal) > selectedFacility.capacity) {
+    let newConclusionDate = formData.conclusionDate
+    if (formData.status === 'Concluído' && study?.status !== 'Concluído') {
+      newConclusionDate = new Date().toISOString()
+    } else if (formData.status !== 'Concluído') {
+      newConclusionDate = null
+    }
+
+    if (['Ativo', 'Concluído'].includes(formData.status || '') && selectedFacility) {
+      const willOccupy =
+        formData.status === 'Ativo' ||
+        (formData.status === 'Concluído' &&
+          newConclusionDate &&
+          isStudyQuarantined({
+            ...formData,
+            status: 'Concluído',
+            conclusionDate: newConclusionDate,
+          } as Study))
+
+      if (willOccupy && currentOccupied + Number(animalsTotal) > selectedFacility.capacity) {
         toast.error(
-          `Conflito de Capacidade! ${selectedFacility.name} suporta apenas ${selectedFacility.capacity} animais.`,
+          `Conflito de Capacidade! A instalação possui ${currentOccupied} vagas ocupadas/em quarentena. Capacidade total: ${selectedFacility.capacity}. O limite seria excedido.`,
         )
         return
       }
@@ -170,6 +191,7 @@ export function StudySheet({
       ...(formData as Study),
       id: formData.id || Math.random().toString(36).substring(7),
       d0Date: d0Date ? d0Date.toISOString() : null,
+      conclusionDate: newConclusionDate,
       animalsTotal: Number(animalsTotal),
       animalsMale: Number(animalsMale),
       animalsFemale: Number(animalsFemale),
