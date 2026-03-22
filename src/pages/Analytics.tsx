@@ -18,6 +18,7 @@ import {
 } from 'recharts'
 import { ChartContainer, ChartTooltipContent, ChartLegendContent } from '@/components/ui/chart'
 import useAppStore from '@/stores/useAppStore'
+import { GanttChart } from '@/components/GanttChart'
 
 export default function Analytics() {
   const { facilities, studies } = useAppStore()
@@ -63,52 +64,57 @@ export default function Analytics() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in-up pb-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
           Analytics
         </h1>
         <p className="text-muted-foreground mt-1">
-          Visão de longo prazo da ocupação das instalações.
+          Visão estratégica, métricas e cronograma de ocupação das instalações.
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Período" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="3m">Últimos 3 meses</SelectItem>
-            <SelectItem value="6m">Últimos 6 meses</SelectItem>
-            <SelectItem value="12m">Últimos 12 meses</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={selectedFacility} onValueChange={setSelectedFacility}>
-          <SelectTrigger className="w-full sm:w-[240px]">
-            <SelectValue placeholder="Instalação" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas as Instalações</SelectItem>
-            {facilities.map((f) => (
-              <SelectItem key={f.id} value={f.id}>
-                {f.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <GanttChart facilities={facilities} studies={studies} />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Evolução de Ocupação vs Capacidade</CardTitle>
-          <CardDescription>
-            Análise histórica e tendência de uso das instalações ao longo do tempo.
-          </CardDescription>
+        <CardHeader className="pb-3 border-b mb-4">
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+            <div>
+              <CardTitle>Evolução de Ocupação vs Capacidade</CardTitle>
+              <CardDescription>
+                Análise histórica e tendência de uso das instalações ao longo do tempo.
+              </CardDescription>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Select value={period} onValueChange={setPeriod}>
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="Período" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="3m">Últimos 3 meses</SelectItem>
+                  <SelectItem value="6m">Últimos 6 meses</SelectItem>
+                  <SelectItem value="12m">Últimos 12 meses</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedFacility} onValueChange={setSelectedFacility}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectValue placeholder="Instalação" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas Instalações</SelectItem>
+                  {facilities.map((f) => (
+                    <SelectItem key={f.id} value={f.id}>
+                      {f.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <ChartContainer config={chartConfig} className="h-[400px] w-full">
+          <ChartContainer config={chartConfig} className="h-[350px] w-full">
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillOcupacao" x1="0" y1="0" x2="0" y2="1">
