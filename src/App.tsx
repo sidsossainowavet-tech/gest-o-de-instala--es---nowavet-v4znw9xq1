@@ -12,6 +12,7 @@ import AuditLogs from './pages/AuditLogs'
 import Analytics from './pages/Analytics'
 import Settings from './pages/Settings'
 import Users from './pages/Users'
+import Tutorial from './pages/Tutorial'
 import NotFound from './pages/NotFound'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
@@ -45,6 +46,7 @@ const App = () => (
               <Route path="/auditoria" element={<AuditLogs />} />
               <Route path="/usuarios" element={<Users />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/tutorial" element={<Tutorial />} />
             </Route>
           </Route>
 

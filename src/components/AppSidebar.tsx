@@ -12,6 +12,7 @@ import {
   Users,
   CalendarDays,
   LogOut,
+  HelpCircle,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -112,6 +113,22 @@ export default function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         )}
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Suporte</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location.pathname === '/tutorial'}>
+                  <Link to="/tutorial">
+                    <HelpCircle />
+                    <span>Tutorial e Ajuda</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4">
