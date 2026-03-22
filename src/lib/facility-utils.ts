@@ -26,13 +26,19 @@ export function getFacilityOccupancy(
   )
   const occupied = occupyingStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
   const activeCount = occupyingStudies.filter((s) => s.status === 'Ativo').length
-  const quarantinedCount = occupyingStudies.length - activeCount
 
-  return { occupied, activeCount, quarantinedCount }
+  const quarantinedStudies = occupyingStudies.filter((s) => s.status !== 'Ativo')
+  const quarantinedCount = quarantinedStudies.length
+  const quarantinedSlots = quarantinedStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
+
+  return { occupied, activeCount, quarantinedCount, quarantinedSlots }
 }
 
 export function getFacilityStats(facility: Facility, studies: Study[]) {
-  const { occupied, activeCount } = getFacilityOccupancy(facility.id, studies)
+  const { occupied, activeCount, quarantinedCount, quarantinedSlots } = getFacilityOccupancy(
+    facility.id,
+    studies,
+  )
 
   const effectiveCapacity = facility.isUnderMaintenance ? 0 : facility.capacity
 
@@ -52,6 +58,8 @@ export function getFacilityStats(facility: Facility, studies: Study[]) {
   return {
     occupied,
     activeStudiesCount: activeCount,
+    quarantinedCount,
+    quarantinedSlots,
     effectiveCapacity,
     perc,
     isBlocked,

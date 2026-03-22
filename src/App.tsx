@@ -19,9 +19,11 @@ import ResetPassword from './pages/ResetPassword'
 import ProtectedRoute from './components/ProtectedRoute'
 import PhysicalCapacityReport from './pages/PhysicalCapacityReport'
 import { AppStoreProvider } from './stores/useAppStore'
+import { GlobalNotifier } from './components/GlobalNotifier'
 
 const App = () => (
   <AppStoreProvider>
+    <GlobalNotifier />
     <BrowserRouter future={{ v7_startTransition: false, v7_relativeSplatPath: false }}>
       <TooltipProvider>
         <Toaster />

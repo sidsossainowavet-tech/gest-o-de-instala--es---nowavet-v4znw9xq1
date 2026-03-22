@@ -1,4 +1,4 @@
-import { Pencil, Trash2, History, TrendingUp, TrendingDown } from 'lucide-react'
+import { Pencil, Trash2, History, TrendingUp, TrendingDown, ListOrdered } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
 import {
   Table,
@@ -20,9 +20,10 @@ interface Props {
   onEdit: (f: Facility) => void
   onHistory: (f: Facility) => void
   onDelete: (id: string) => void
+  onWaitlist: (f: Facility) => void
 }
 
-export function FacilityTable({ onEdit, onHistory, onDelete }: Props) {
+export function FacilityTable({ onEdit, onHistory, onDelete, onWaitlist }: Props) {
   const { facilities, studies, currentUserRole, updateFacility } = useAppStore()
 
   return (
@@ -42,6 +43,7 @@ export function FacilityTable({ onEdit, onHistory, onDelete }: Props) {
         <TableBody>
           {facilities.map((facility) => {
             const stats = getFacilityStats(facility, studies)
+            const hasWaitlist = (facility.waitlist?.length || 0) > 0
 
             return (
               <TableRow
@@ -70,21 +72,36 @@ export function FacilityTable({ onEdit, onHistory, onDelete }: Props) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge
-                    variant={
-                      facility.isUnderMaintenance
-                        ? 'destructive'
-                        : stats.isBlocked
+                  <div className="flex gap-1.5 flex-wrap">
+                    <Badge
+                      variant={
+                        facility.isUnderMaintenance
                           ? 'destructive'
-                          : 'secondary'
-                    }
-                  >
-                    {facility.isUnderMaintenance
-                      ? 'Manutenção'
-                      : stats.isBlocked
-                        ? 'Lotado'
-                        : 'Disponível'}
-                  </Badge>
+                          : stats.isBlocked
+                            ? 'destructive'
+                            : 'secondary'
+                      }
+                    >
+                      {facility.isUnderMaintenance
+                        ? 'Manutenção'
+                        : stats.isBlocked
+                          ? 'Lotado'
+                          : 'Disponível'}
+                    </Badge>
+                    {stats.quarantinedSlots > 0 && (
+                      <Badge variant="outline" className="text-amber-600 border-amber-300">
+                        Quarentena ({stats.quarantinedSlots})
+                      </Badge>
+                    )}
+                    {hasWaitlist && (
+                      <Badge
+                        variant="outline"
+                        className="text-blue-600 border-blue-300 bg-blue-50/50"
+                      >
+                        Fila: {facility.waitlist?.length}
+                      </Badge>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-3">
@@ -110,6 +127,21 @@ export function FacilityTable({ onEdit, onHistory, onDelete }: Props) {
                 {currentUserRole === 'Manager' && (
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
+                      {(stats.quarantinedCount > 0 || hasWaitlist) && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-blue-600"
+                              onClick={() => onWaitlist(facility)}
+                            >
+                              <ListOrdered className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Fila de Espera</TooltipContent>
+                        </Tooltip>
+                      )}
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button variant="ghost" size="icon" onClick={() => onHistory(facility)}>

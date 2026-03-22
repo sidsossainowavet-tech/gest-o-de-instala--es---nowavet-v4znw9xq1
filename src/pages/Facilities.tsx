@@ -6,6 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { FacilityFormDialog } from '@/components/facilities/FacilityFormDialog'
 import { FacilityHistoryDialog } from '@/components/facilities/FacilityHistoryDialog'
 import { FacilityDeleteDialog } from '@/components/facilities/FacilityDeleteDialog'
+import { FacilityWaitlistDialog } from '@/components/facilities/FacilityWaitlistDialog'
 import { FacilityGrid } from '@/components/facilities/FacilityGrid'
 import { FacilityTable } from '@/components/facilities/FacilityTable'
 import { Facility } from '@/lib/types'
@@ -18,6 +19,7 @@ export default function Facilities() {
   const [editFacility, setEditFacility] = useState<Facility | null>(null)
   const [historyFacility, setHistoryFacility] = useState<Facility | null>(null)
   const [deleteFacilityId, setDeleteFacilityId] = useState<string | null>(null)
+  const [waitlistFacility, setWaitlistFacility] = useState<Facility | null>(null)
 
   return (
     <div className="space-y-6">
@@ -54,12 +56,14 @@ export default function Facilities() {
           onEdit={setEditFacility}
           onHistory={setHistoryFacility}
           onDelete={setDeleteFacilityId}
+          onWaitlist={setWaitlistFacility}
         />
       ) : (
         <FacilityTable
           onEdit={setEditFacility}
           onHistory={setHistoryFacility}
           onDelete={setDeleteFacilityId}
+          onWaitlist={setWaitlistFacility}
         />
       )}
 
@@ -80,6 +84,11 @@ export default function Facilities() {
       <FacilityDeleteDialog
         id={deleteFacilityId}
         onOpenChange={(o) => !o && setDeleteFacilityId(null)}
+      />
+      <FacilityWaitlistDialog
+        facility={waitlistFacility}
+        open={!!waitlistFacility}
+        onOpenChange={(o) => !o && setWaitlistFacility(null)}
       />
     </div>
   )

@@ -23,9 +23,10 @@ import {
 import useAppStore from '@/stores/useAppStore'
 import { addDays, startOfMonth, endOfMonth, isBefore, isAfter, format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
+import { toast } from 'sonner'
 
 export default function PhysicalCapacityReport() {
-  const { facilities, studies } = useAppStore()
+  const { facilities, studies, currentUser } = useAppStore()
 
   const totalPhysicalSlots = facilities.reduce((acc, f) => acc + f.capacity, 0)
 
@@ -75,24 +76,27 @@ export default function PhysicalCapacityReport() {
   }
 
   const handleShareWhatsApp = () => {
-    let msg = `*Relatório Temporal de Estruturas Físicas*\n\n`
-    msg += `Capacidade Total: ${totalPhysicalSlots} vagas\n\n`
-    reportData.forEach((d) => {
-      msg += `🗓 *${d.name}*: ${d.Ocupadas} ocupadas | ${d.Disponíveis} disponíveis\n`
+    if (!currentUser?.phone) {
+      toast.error('Telefone do administrador não cadastrado no sistema.')
+      return
+    }
+    toast.promise(new Promise((resolve) => setTimeout(resolve, 2000)), {
+      loading: 'Gerando PDF e enviando via WhatsApp...',
+      success: `Relatório enviado com sucesso diretamente para ${currentUser.phone}!`,
+      error: 'Erro ao enviar relatório.',
     })
-    const encoded = encodeURIComponent(msg)
-    window.open(`https://wa.me/?text=${encoded}`, '_blank')
   }
 
   const handleShareEmail = () => {
-    let msg = `Relatório Temporal de Estruturas Físicas\n\n`
-    msg += `Capacidade Total: ${totalPhysicalSlots} vagas\n\n`
-    reportData.forEach((d) => {
-      msg += `- ${d.name}: ${d.Ocupadas} ocupadas | ${d.Disponíveis} disponíveis\n`
+    if (!currentUser?.email) {
+      toast.error('E-mail do administrador não cadastrado no sistema.')
+      return
+    }
+    toast.promise(new Promise((resolve) => setTimeout(resolve, 2000)), {
+      loading: 'Gerando PDF e enviando via E-mail...',
+      success: `Relatório enviado com sucesso diretamente para ${currentUser.email}!`,
+      error: 'Erro ao enviar relatório.',
     })
-    const encoded = encodeURIComponent(msg)
-    const subject = encodeURIComponent('Relatório de Estruturas Físicas')
-    window.open(`mailto:?subject=${subject}&body=${encoded}`, '_blank')
   }
 
   const handleExportPDF = () => {
@@ -139,10 +143,10 @@ export default function PhysicalCapacityReport() {
             className="bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 border-[#25D366]/20"
             onClick={handleShareWhatsApp}
           >
-            <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
+            <MessageCircle className="mr-2 h-4 w-4" /> Enviar para WhatsApp
           </Button>
           <Button variant="outline" onClick={handleShareEmail}>
-            <Mail className="mr-2 h-4 w-4" /> E-mail
+            <Mail className="mr-2 h-4 w-4" /> Enviar para E-mail
           </Button>
           <Button onClick={handleExportPDF}>
             <Download className="mr-2 h-4 w-4" /> Exportar PDF

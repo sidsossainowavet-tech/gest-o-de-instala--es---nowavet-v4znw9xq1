@@ -3,6 +3,7 @@ export type Facility = {
   name: string
   capacity: number
   isUnderMaintenance?: boolean
+  waitlist?: { studyId: string; addedAt: string }[]
 }
 
 export type Milestone = {

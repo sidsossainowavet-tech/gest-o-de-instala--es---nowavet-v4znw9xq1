@@ -16,6 +16,8 @@ interface AppStoreContextType {
   addFacility: (facility: Facility) => void
   updateFacility: (facility: Facility) => void
   deleteFacility: (id: string) => void
+  addToWaitlist: (facilityId: string, studyId: string) => void
+  removeFromWaitlist: (facilityId: string, studyId: string) => void
   addStudy: (study: Study) => void
   updateStudy: (study: Study) => void
   deleteStudy: (id: string) => void
@@ -71,7 +73,7 @@ const INITIAL_STUDIES: Study[] = [
     facilityId: 'f1',
     status: 'Concluído',
     d0Date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString(),
-    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 6)).toISOString(),
+    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(), // In quarantine
     investigator: 'Dra. Silva',
     milestones: [],
   },
@@ -216,6 +218,33 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     if (old) logAction('DELETE', 'Facility', id, `Instalação ${old.name} excluída.`)
   }
 
+  const addToWaitlist = (facilityId: string, studyId: string) => {
+    setFacilities((prev) =>
+      prev.map((f) => {
+        if (f.id === facilityId) {
+          const waitlist = f.waitlist || []
+          if (!waitlist.find((w) => w.studyId === studyId)) {
+            logAction('UPDATE', 'Facility', facilityId, `Estudo adicionado à fila de espera.`)
+            return { ...f, waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }] }
+          }
+        }
+        return f
+      }),
+    )
+  }
+
+  const removeFromWaitlist = (facilityId: string, studyId: string) => {
+    setFacilities((prev) =>
+      prev.map((f) => {
+        if (f.id === facilityId) {
+          logAction('UPDATE', 'Facility', facilityId, `Estudo removido da fila de espera.`)
+          return { ...f, waitlist: (f.waitlist || []).filter((w) => w.studyId !== studyId) }
+        }
+        return f
+      }),
+    )
+  }
+
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
     logAction('CREATE', 'Study', study.id, `Estudo ${study.number} criado.`)
@@ -292,6 +321,8 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         addFacility,
         updateFacility,
         deleteFacility,
+        addToWaitlist,
+        removeFromWaitlist,
         addStudy,
         updateStudy,
         deleteStudy,
