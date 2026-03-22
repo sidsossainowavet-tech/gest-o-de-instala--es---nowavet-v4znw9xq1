@@ -131,7 +131,7 @@ export default function Login() {
                 />
               </div>
               <Button type="submit" className="w-full font-medium" disabled={isLoading}>
-                {isLoading ? 'Autenticando...' : 'Entrar no sistema'}
+                {isLoading ? 'Autenticando...' : 'Entrar'}
               </Button>
             </form>
           </div>

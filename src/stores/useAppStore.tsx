@@ -116,38 +116,21 @@ const DEFAULT_PERMISSIONS: UserPermissions = {
   shareReports: true,
 }
 
-const INITIAL_USERS: SystemUser[] = [
-  {
-    id: 'u1',
-    name: 'Admin Silva',
-    email: 'admin@vetclinical.com',
-    phone: '+55 11 99999-9999',
-    password: 'admin123',
-    role: 'Manager',
-    schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
-    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=1',
-    permissions: DEFAULT_PERMISSIONS,
-  },
-  {
-    id: 'u2',
-    name: 'João Técnico',
-    email: 'joao@vetclinical.com',
-    phone: '+55 11 98888-8888',
-    password: 'admin123',
-    role: 'Technician',
-    schedule: {
-      isRestricted: true,
-      allowedDays: [1, 2, 3, 4, 5],
-      startTime: '08:00',
-      endTime: '18:00',
-    },
-    permissions: {
-      ...DEFAULT_PERMISSIONS,
-      manageStudies: true,
-    },
-    avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=2',
-  },
-]
+const REQUIRED_ADMIN: SystemUser = {
+  id: 'admin-main',
+  name: 'Sid Sossai',
+  email: 'sidsossai@nowavet.com.br',
+  phone: '+55 11 99999-9999',
+  password: '20031511',
+  role: 'Manager',
+  schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
+  avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=1',
+  permissions: DEFAULT_PERMISSIONS,
+}
+
+const INITIAL_USERS: SystemUser[] = [REQUIRED_ADMIN]
+
+const LEGACY_USERS_TO_REMOVE = ['admin@vetclinical.com', 'joao@vetclinical.com']
 
 const INITIAL_CAPACITIES: MonthlyCapacity[] = [
   { id: 'c1', month: new Date().getMonth() + 1, year: new Date().getFullYear(), maxSlots: 50 },
@@ -223,7 +206,22 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const [users, setUsers] = useState<SystemUser[]>(() => {
     const stored = localStorage.getItem('vetclinical_users')
-    return stored ? JSON.parse(stored) : INITIAL_USERS
+    if (stored) {
+      try {
+        let parsed = JSON.parse(stored) as SystemUser[]
+        // Remove old test mock credentials to comply with ACs
+        parsed = parsed.filter((u) => !LEGACY_USERS_TO_REMOVE.includes(u.email))
+
+        // Ensure primary admin is always present
+        if (!parsed.some((u) => u.email === REQUIRED_ADMIN.email)) {
+          parsed.push(REQUIRED_ADMIN)
+        }
+        return parsed
+      } catch (e) {
+        return INITIAL_USERS
+      }
+    }
+    return INITIAL_USERS
   })
 
   useEffect(() => {
@@ -238,19 +236,53 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('vetclinical_settings', JSON.stringify(globalSettings))
   }, [globalSettings])
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('vetclinical_auth') === 'true'
-  })
-
   const [currentUser, setCurrentUser] = useState<SystemUser | null>(() => {
     const stored = localStorage.getItem('vetclinical_user')
-    return stored ? JSON.parse(stored) : null
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as SystemUser
+        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
+          // Force logout of removed legacy accounts
+          localStorage.removeItem('vetclinical_auth')
+          localStorage.removeItem('vetclinical_user')
+          return null
+        }
+        return parsed
+      } catch (e) {
+        return null
+      }
+    }
+    return null
+  })
+
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    const auth = localStorage.getItem('vetclinical_auth') === 'true'
+    const storedUser = localStorage.getItem('vetclinical_user')
+    if (storedUser) {
+      try {
+        const parsed = JSON.parse(storedUser) as SystemUser
+        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
+          return false
+        }
+      } catch (e) {
+        return false
+      }
+    }
+    return auth
   })
 
   const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
     const stored = localStorage.getItem('vetclinical_user')
     if (stored) {
-      return JSON.parse(stored).role
+      try {
+        const parsed = JSON.parse(stored) as SystemUser
+        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
+          return 'Manager'
+        }
+        return parsed.role
+      } catch (e) {
+        return 'Manager'
+      }
     }
     return 'Manager'
   })
