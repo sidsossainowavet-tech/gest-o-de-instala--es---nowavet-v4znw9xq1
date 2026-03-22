@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Edit2, Trash2, Clock } from 'lucide-react'
-import { toast } from 'sonner'
+import { useToast } from '@/hooks/use-toast'
 import useAppStore from '@/stores/useAppStore'
 import { SystemUser } from '@/lib/types'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 
 export function UserManagement() {
   const { users, addUser, updateUser, deleteUser } = useAppStore()
+  const { toast } = useToast()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null)
 
@@ -35,11 +36,37 @@ export function UserManagement() {
   const handleDelete = (id: string) => {
     if (confirm('Tem certeza que deseja excluir este usuário?')) {
       deleteUser(id)
-      toast.success('Usuário removido com sucesso.')
+      toast({
+        title: 'Usuário removido',
+        description: 'O usuário foi removido com sucesso.',
+      })
     }
   }
 
   const handleSave = (data: any) => {
+    if (!editingUser && users.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro no cadastro',
+        description: 'Já existe um usuário com este email.',
+      })
+      return
+    }
+
+    if (
+      editingUser &&
+      users.some(
+        (u) => u.id !== editingUser.id && u.email.toLowerCase() === data.email.toLowerCase(),
+      )
+    ) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro na atualização',
+        description: 'Já existe um usuário com este email.',
+      })
+      return
+    }
+
     const payload: SystemUser = {
       id: editingUser ? editingUser.id : Math.random().toString(36).substring(7),
       ...data,
@@ -48,12 +75,22 @@ export function UserManagement() {
         `https://img.usecurling.com/ppl/thumbnail?seed=${Math.floor(Math.random() * 100)}`,
     }
 
+    if (editingUser && !data.password) {
+      payload.password = editingUser.password
+    }
+
     if (editingUser) {
       updateUser(payload)
-      toast.success('Usuário atualizado com sucesso.')
+      toast({
+        title: 'Usuário atualizado com sucesso',
+        description: `Os dados de ${payload.name} foram salvos.`,
+      })
     } else {
       addUser(payload)
-      toast.success('Usuário criado com sucesso.')
+      toast({
+        title: 'Usuário criado com sucesso',
+        description: `${payload.name} já pode acessar o sistema.`,
+      })
     }
     setDialogOpen(false)
   }

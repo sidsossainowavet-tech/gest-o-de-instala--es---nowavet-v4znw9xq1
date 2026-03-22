@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react'
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { Facility, Study, AuditLog, UserRole, SystemUser } from '@/lib/types'
 
 interface AppStoreContextType {
@@ -67,6 +67,7 @@ const INITIAL_USERS: SystemUser[] = [
     name: 'Admin Silva',
     email: 'admin@vetclinical.com',
     phone: '+55 11 99999-9999',
+    password: 'admin123',
     role: 'Manager',
     schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=1',
@@ -76,6 +77,7 @@ const INITIAL_USERS: SystemUser[] = [
     name: 'João Técnico',
     email: 'joao@vetclinical.com',
     phone: '+55 11 98888-8888',
+    password: 'admin123',
     role: 'Technician',
     schedule: {
       isRestricted: true,
@@ -90,6 +92,7 @@ const INITIAL_USERS: SystemUser[] = [
     name: 'Dra. Ana Silva',
     email: 'ana@vetclinical.com',
     phone: '+55 11 97777-7777',
+    password: 'admin123',
     role: 'Researcher',
     schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=female&seed=3',
@@ -99,6 +102,7 @@ const INITIAL_USERS: SystemUser[] = [
     name: 'Dr. Carlos Mendes',
     email: 'carlos@vetclinical.com',
     phone: '+55 11 96666-6666',
+    password: 'admin123',
     role: 'Researcher',
     schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
     avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=4',
@@ -111,7 +115,15 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [facilities, setFacilities] = useState<Facility[]>(INITIAL_FACILITIES)
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES)
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
-  const [users, setUsers] = useState<SystemUser[]>(INITIAL_USERS)
+
+  const [users, setUsers] = useState<SystemUser[]>(() => {
+    const stored = localStorage.getItem('vetclinical_users')
+    return stored ? JSON.parse(stored) : INITIAL_USERS
+  })
+
+  useEffect(() => {
+    localStorage.setItem('vetclinical_users', JSON.stringify(users))
+  }, [users])
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem('vetclinical_auth') === 'true'
@@ -133,8 +145,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const login = (email: string, password?: string) => {
     const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
 
-    // Validate credentials: user must exist and password must be "admin123" for demo
-    if (!user || password !== 'admin123') {
+    if (!user || (user.password ? password !== user.password : password !== 'admin123')) {
       return false
     }
 

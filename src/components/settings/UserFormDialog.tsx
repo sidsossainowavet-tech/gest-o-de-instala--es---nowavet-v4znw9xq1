@@ -44,7 +44,7 @@ const formSchema = z
   .object({
     name: z.string().min(1, 'O Nome Completo é obrigatório'),
     email: z.string().min(1, 'O Email é obrigatório').email('Formato de email inválido'),
-    phone: z.string().optional(),
+    phone: z.string().min(1, 'O WhatsApp / Telefone é obrigatório'),
     password: z.string().optional(),
     role: z.enum(['Manager', 'Researcher', 'Intern', 'Technician', 'Viewer']),
     schedule: z.object({
@@ -123,6 +123,20 @@ export function UserFormDialog({ user, open, onOpenChange, onSave }: Props) {
   }, [open, user, form])
 
   const onSubmit = (data: UserFormValues) => {
+    if (!user && (!data.password || data.password.length < 8)) {
+      form.setError('password', {
+        type: 'manual',
+        message: 'Senha é obrigatória para novos usuários (mínimo 8 caracteres)',
+      })
+      return
+    }
+    if (user && data.password && data.password.length < 8) {
+      form.setError('password', {
+        type: 'manual',
+        message: 'A senha deve ter no mínimo 8 caracteres',
+      })
+      return
+    }
     onSave(data)
   }
 

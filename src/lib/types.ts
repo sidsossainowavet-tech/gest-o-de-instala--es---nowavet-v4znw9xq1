@@ -76,7 +76,8 @@ export type SystemUser = {
   id: string
   name: string
   email: string
-  phone?: string
+  phone: string
+  password?: string
   role: UserRole
   schedule: AccessSchedule
   avatarUrl?: string
