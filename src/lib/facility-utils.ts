@@ -38,6 +38,7 @@ export function validateFacilityCapacityForPeriod(
       maxCapacity: 0,
       peakOccupancy: slotsToAllocate,
       overbookedDate: startDate,
+      availableSlots: 0,
     }
   }
 
@@ -74,6 +75,7 @@ export function validateFacilityCapacityForPeriod(
         maxCapacity: facility.capacity,
         peakOccupancy: dailyOccupied + slotsToAllocate,
         overbookedDate: new Date(currentDate),
+        availableSlots: Math.max(0, facility.capacity - dailyOccupied),
       }
     }
 
@@ -85,7 +87,13 @@ export function validateFacilityCapacityForPeriod(
     iterations++
   }
 
-  return { isValid: true, maxCapacity: facility.capacity, peakOccupancy, overbookedDate: null }
+  return {
+    isValid: true,
+    maxCapacity: facility.capacity,
+    peakOccupancy,
+    overbookedDate: null,
+    availableSlots: facility.capacity,
+  }
 }
 
 export function getFacilityOccupancy(

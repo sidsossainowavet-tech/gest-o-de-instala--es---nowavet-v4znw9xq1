@@ -89,7 +89,7 @@ export default function Studies() {
         )
         if (!validation.isValid) {
           toast.error(
-            `Aprovação bloqueada: O cronograma não pode ser aprovado por falta de vagas na instalação. Limite excedido em ${format(validation.overbookedDate!, 'dd/MM/yyyy')}.`,
+            `Não é possível salvar: Capacidade da instalação excedida em ${format(validation.overbookedDate!, 'dd/MM/yyyy')}. Disponível: ${validation.availableSlots}, Solicitado: ${study.allocatedSlots}`,
           )
           return
         }

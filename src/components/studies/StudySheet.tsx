@@ -46,7 +46,7 @@ import {
   SheetDescription,
   SheetFooter,
 } from '@/components/ui/sheet'
-import { isStudyActiveOnDate, validateFacilityCapacityForPeriod } from '@/lib/facility-utils'
+import { validateFacilityCapacityForPeriod } from '@/lib/facility-utils'
 
 interface StudySheetProps {
   open: boolean
@@ -109,7 +109,13 @@ export function StudySheet({
 
   const capacityValidation = useMemo(() => {
     if (!startDate || !selectedFacility)
-      return { isValid: true, maxCapacity: 0, peakOccupancy: 0, overbookedDate: null }
+      return {
+        isValid: true,
+        maxCapacity: 0,
+        peakOccupancy: 0,
+        overbookedDate: null,
+        availableSlots: 0,
+      }
 
     const checkEndDate = endDate || startDate
 
@@ -182,7 +188,11 @@ export function StudySheet({
 
     if (startDate && !capacityValidation.isValid) {
       toast.error(
-        'A estrutura física selecionada não possui vagas disponíveis suficientes para o período escolhido. Por favor, selecione outras datas ou outra estrutura.',
+        `Não é possível salvar: Capacidade da instalação excedida em ${
+          capacityValidation.overbookedDate
+            ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+            : ''
+        }. Disponível: ${capacityValidation.availableSlots}, Solicitado: ${formData.allocatedSlots || 0}.`,
       )
       return
     }
@@ -285,17 +295,12 @@ export function StudySheet({
             <AlertCircle className="h-4 w-4 text-red-600" />
             <AlertTitle className="text-red-800">Capacidade da Instalação Excedida</AlertTitle>
             <AlertDescription className="text-red-700 text-xs mt-1">
-              A estrutura física selecionada não possui vagas disponíveis suficientes para o período
-              escolhido. Por favor, selecione outras datas ou outra estrutura.
-              <br />
-              <span className="opacity-80 block mt-1">
-                O limite de {capacityValidation.maxCapacity} vagas será ultrapassado (atingindo{' '}
-                {capacityValidation.peakOccupancy} vagas) na data{' '}
-                {capacityValidation.overbookedDate
-                  ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
-                  : ''}
-                .
-              </span>
+              Não é possível salvar: Capacidade da instalação excedida em{' '}
+              {capacityValidation.overbookedDate
+                ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+                : ''}
+              . Disponível: {capacityValidation.availableSlots}, Solicitado:{' '}
+              {formData.allocatedSlots || 0}.
             </AlertDescription>
           </Alert>
         )}
@@ -480,7 +485,6 @@ export function StudySheet({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={!capacityValidation.isValid || !startDate}
                     onClick={() => {
                       if (!startDate) {
                         toast.error('Selecione uma data de início antes de aprovar o cronograma.')
@@ -488,7 +492,11 @@ export function StudySheet({
                       }
                       if (!capacityValidation.isValid) {
                         toast.error(
-                          'A estrutura física selecionada não possui vagas disponíveis suficientes para o período escolhido. Por favor, selecione outras datas ou outra estrutura.',
+                          `Não é possível confirmar: Capacidade da instalação excedida em ${
+                            capacityValidation.overbookedDate
+                              ? format(capacityValidation.overbookedDate, 'dd/MM/yyyy')
+                              : ''
+                          }. Disponível: ${capacityValidation.availableSlots}, Solicitado: ${formData.allocatedSlots || 0}.`,
                         )
                         return
                       }
@@ -736,9 +744,7 @@ export function StudySheet({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button onClick={handleSave} disabled={!!startDate && !capacityValidation.isValid}>
-            {study ? 'Salvar Alterações' : 'Submeter Estudo'}
-          </Button>
+          <Button onClick={handleSave}>{study ? 'Salvar Alterações' : 'Submeter Estudo'}</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
