@@ -1,19 +1,23 @@
 import { Facility, Study } from '@/lib/types'
-import { differenceInDays } from 'date-fns'
+import { differenceInDays, addDays } from 'date-fns'
 
-export function isStudyQuarantined(study: Study, date: Date = new Date()): boolean {
-  if (study.status !== 'Concluído' || !study.conclusionDate) return false
-  const conclusion = new Date(study.conclusionDate)
-  const diff = differenceInDays(date, conclusion)
-  return diff >= 0 && diff <= 5
-}
+export function isStudyActiveOnDate(study: Study, date: Date = new Date()): boolean {
+  if (study.status === 'Rejeitado' || study.status === 'Pendente') return false
+  if (!study.startDate) return false
 
-export function isStudyActiveOrQuarantined(study: Study, date: Date = new Date()): boolean {
-  if (study.status === 'Ativo') return true
-  if (study.status === 'Concluído') {
-    return isStudyQuarantined(study, date)
+  const start = new Date(study.startDate)
+  start.setHours(0, 0, 0, 0)
+
+  let end = study.endDate ? new Date(study.endDate) : start
+  if (study.status === 'Concluído' && study.conclusionDate) {
+    end = new Date(study.conclusionDate)
   }
-  return false
+  end.setHours(23, 59, 59, 999)
+
+  // Studies remain occupying capacity for 5 days of quarantine after conclusion
+  const quarantinedEnd = addDays(end, 5)
+
+  return date >= start && date <= quarantinedEnd
 }
 
 export function getFacilityOccupancy(
@@ -22,14 +26,15 @@ export function getFacilityOccupancy(
   date: Date = new Date(),
 ) {
   const occupyingStudies = studies.filter(
-    (s) => s.facilityId === facilityId && isStudyActiveOrQuarantined(s, date),
+    (s) => s.facilityId === facilityId && isStudyActiveOnDate(s, date),
   )
-  const occupied = occupyingStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
+
+  const occupied = occupyingStudies.reduce((acc, s) => acc + (s.allocatedSlots || 0), 0)
   const activeCount = occupyingStudies.filter((s) => s.status === 'Ativo').length
 
   const quarantinedStudies = occupyingStudies.filter((s) => s.status !== 'Ativo')
   const quarantinedCount = quarantinedStudies.length
-  const quarantinedSlots = quarantinedStudies.reduce((acc, s) => acc + s.animalsTotal, 0)
+  const quarantinedSlots = quarantinedStudies.reduce((acc, s) => acc + (s.allocatedSlots || 0), 0)
 
   return { occupied, activeCount, quarantinedCount, quarantinedSlots }
 }

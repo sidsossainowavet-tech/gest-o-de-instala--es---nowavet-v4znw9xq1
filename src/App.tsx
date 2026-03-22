@@ -19,6 +19,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import ProtectedRoute from './components/ProtectedRoute'
 import PhysicalCapacityReport from './pages/PhysicalCapacityReport'
+import AvailabilityCalendar from './pages/AvailabilityCalendar'
 import { AppStoreProvider } from './stores/useAppStore'
 import { GlobalNotifier } from './components/GlobalNotifier'
 
@@ -40,6 +41,7 @@ const App = () => (
               <Route path="/instalacoes" element={<Facilities />} />
               <Route path="/estudos" element={<Studies />} />
               <Route path="/relatorio-estruturas" element={<PhysicalCapacityReport />} />
+              <Route path="/calendario-disponibilidade" element={<AvailabilityCalendar />} />
               <Route path="/relatorios" element={<Reports />} />
               <Route path="/capacidade" element={<CapacityPlanning />} />
               <Route path="/analytics" element={<Analytics />} />

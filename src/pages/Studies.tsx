@@ -138,14 +138,14 @@ export default function Studies() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Estudos Clínicos
           </h1>
           <p className="text-muted-foreground mt-1">
-            Gerencie as aprovações, alocação animal e cronogramas relativos.
+            Gerencie as aprovações, alocação em vagas e cronogramas relativos.
           </p>
         </div>
         {canManage && (
@@ -162,9 +162,9 @@ export default function Studies() {
               <TableRow>
                 <TableHead>Identificação</TableHead>
                 <TableHead>Instalação</TableHead>
-                <TableHead>Animais / Vagas</TableHead>
+                <TableHead>Vagas / Animais</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Data D0</TableHead>
+                <TableHead>Período Clínico</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
@@ -217,24 +217,32 @@ export default function Studies() {
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold">{study.animalsTotal} alocados</span>
-                          <span className="text-xs text-muted-foreground">
-                            ({study.animalsMale}M / {study.animalsFemale}F)
+                          <span className="font-semibold text-primary">
+                            {study.allocatedSlots} vagas
                           </span>
                         </div>
-                        {study.availableSpots > 0 && (
-                          <div className="text-xs text-muted-foreground">
-                            {study.availableSpots} vagas totais
+                        {study.animalsTotal > 0 && (
+                          <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            {study.animalsTotal} animais ({study.animalsMale}M /{' '}
+                            {study.animalsFemale}F)
                           </div>
                         )}
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(study.status)}</TableCell>
                     <TableCell>
-                      {study.d0Date ? (
-                        <div className="flex items-center text-sm text-slate-600 dark:text-slate-400">
-                          <CalendarIcon className="mr-2 h-3.5 w-3.5" />
-                          {format(new Date(study.d0Date), 'dd/MM/yyyy')}
+                      {study.startDate || study.endDate ? (
+                        <div className="flex flex-col gap-1 text-sm text-slate-600 dark:text-slate-400">
+                          {study.startDate && (
+                            <span className="flex items-center">
+                              Início: {format(new Date(study.startDate), 'dd/MM/yyyy')}
+                            </span>
+                          )}
+                          {study.endDate && (
+                            <span className="flex items-center">
+                              Final: {format(new Date(study.endDate), 'dd/MM/yyyy')}
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <span className="text-sm text-muted-foreground italic">Não definido</span>

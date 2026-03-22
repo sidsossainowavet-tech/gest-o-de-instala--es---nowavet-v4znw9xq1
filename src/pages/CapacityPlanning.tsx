@@ -43,8 +43,8 @@ export default function CapacityPlanning() {
       const config = monthlyCapacities.find((c) => c.month === month && c.year === year)
 
       const usedSlots = studies.filter((s) => {
-        if (!s.d0Date) return false
-        const sDate = new Date(s.d0Date)
+        if (!s.startDate) return false
+        const sDate = new Date(s.startDate)
         return sDate.getMonth() + 1 === month && sDate.getFullYear() === year
       }).length
 

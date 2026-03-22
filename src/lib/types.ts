@@ -6,12 +6,6 @@ export type Facility = {
   waitlist?: { studyId: string; addedAt: string }[]
 }
 
-export type Milestone = {
-  id: string
-  label: string
-  dayOffset: number
-}
-
 export type UserRole = 'Manager' | 'Researcher' | 'Intern' | 'Technician' | 'Viewer'
 
 export type DigitalSignature = {
@@ -43,7 +37,7 @@ export type Study = {
   number: string
   contractCode?: string
   ceua: string
-  availableSpots: number
+  allocatedSlots: number
   animalsTotal: number
   animalsMale: number
   animalsFemale: number
@@ -51,8 +45,8 @@ export type Study = {
   status: StudyStatus
   rejectionReason?: string
   conclusionDate?: string | null
-  d0Date: string | null
-  milestones: Milestone[]
+  startDate: string | null
+  endDate: string | null
   investigator: string
   attachments?: DocumentAttachment[]
   chatMessages?: ChatMessage[]

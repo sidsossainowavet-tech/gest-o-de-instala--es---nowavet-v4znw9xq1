@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Mail, MessageCircle, Download, Target } from 'lucide-react'
+import { Mail, MessageCircle, Download, Target, Calendar } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -47,21 +48,18 @@ export default function PhysicalCapacityReport() {
       let occupiedInMonth = 0
 
       studies.forEach((s) => {
-        if (!s.d0Date) return
+        if (!s.startDate) return
 
-        const studyStart = new Date(s.d0Date)
+        const studyStart = new Date(s.startDate)
 
-        let studyEnd = studyStart
+        let studyEnd = s.endDate ? new Date(s.endDate) : studyStart
         if (s.status === 'Concluído' && s.conclusionDate) {
-          studyEnd = addDays(new Date(s.conclusionDate), 5)
-        } else {
-          const maxOffset =
-            s.milestones?.length > 0 ? Math.max(...s.milestones.map((m) => m.dayOffset)) : 30
-          studyEnd = addDays(studyStart, maxOffset + 5)
+          studyEnd = new Date(s.conclusionDate)
         }
+        studyEnd = addDays(studyEnd, 5) // Quarentena de 5 dias
 
         if (isBefore(studyStart, monthEnd) && isAfter(studyEnd, monthStart)) {
-          occupiedInMonth += s.animalsTotal
+          occupiedInMonth += s.allocatedSlots || 0
         }
       })
 
@@ -143,7 +141,12 @@ export default function PhysicalCapacityReport() {
             Acompanhe a ocupação temporal dos slots e o desempenho frente às metas de ocupação.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" asChild className="hidden md:flex">
+            <Link to="/calendario-disponibilidade">
+              <Calendar className="mr-2 h-4 w-4" /> Calendário Diário
+            </Link>
+          </Button>
           {hasPermission('shareReports') && (
             <>
               <Button
