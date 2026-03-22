@@ -10,7 +10,7 @@ interface AppStoreContextType {
   setCurrentUserRole: (role: UserRole) => void
   isAuthenticated: boolean
   currentUser: SystemUser | null
-  login: (email: string) => void
+  login: (email: string, password?: string) => boolean
   logout: () => void
   addFacility: (facility: Facility) => void
   updateFacility: (facility: Facility) => void
@@ -130,10 +130,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     return 'Manager'
   })
 
-  const login = (email: string) => {
-    let user = users.find((u) => u.email === email)
-    if (!user) {
-      user = users[0] || INITIAL_USERS[0]
+  const login = (email: string, password?: string) => {
+    const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
+
+    // Validate credentials: user must exist and password must be "admin123" for demo
+    if (!user || password !== 'admin123') {
+      return false
     }
 
     setCurrentUser(user)
@@ -142,6 +144,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
     localStorage.setItem('vetclinical_auth', 'true')
     localStorage.setItem('vetclinical_user', JSON.stringify(user))
+    return true
   }
 
   const logout = () => {

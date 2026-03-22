@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Stethoscope } from 'lucide-react'
 import useAppStore from '@/stores/useAppStore'
@@ -11,8 +11,15 @@ export default function Login() {
   const [email, setEmail] = useState('admin@vetclinical.com')
   const [password, setPassword] = useState('admin123')
   const [isLoading, setIsLoading] = useState(false)
-  const { login } = useAppStore()
+
+  const { login, isAuthenticated } = useAppStore()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/', { replace: true })
+    }
+  }, [isAuthenticated, navigate])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -24,10 +31,15 @@ export default function Login() {
     setIsLoading(true)
 
     setTimeout(() => {
-      login(email)
+      const success = login(email, password)
       setIsLoading(false)
-      toast.success('Autenticação realizada com sucesso!')
-      navigate('/')
+
+      if (success) {
+        toast.success('Autenticação realizada com sucesso!')
+        navigate('/')
+      } else {
+        toast.error('E-mail ou senha incorretos.')
+      }
     }, 800)
   }
 
@@ -131,6 +143,7 @@ export default function Login() {
             <div className="flex flex-col space-y-1">
               <code>admin@vetclinical.com</code>
               <code>joao@vetclinical.com</code>
+              <code className="text-xs mt-2 text-muted-foreground">Senha: admin123</code>
             </div>
           </div>
         </div>
