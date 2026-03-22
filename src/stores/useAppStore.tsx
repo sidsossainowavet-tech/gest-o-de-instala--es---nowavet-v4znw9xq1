@@ -61,6 +61,20 @@ const INITIAL_STUDIES: Study[] = [
     investigator: 'Dr. Carlos Mendes',
     milestones: [{ id: 'm4', label: 'Chegada', dayOffset: -3 }],
   },
+  {
+    id: 's3',
+    number: 'EST-2024-003',
+    ceua: 'CEUA-5555/24',
+    animalsTotal: 5,
+    animalsMale: 2,
+    animalsFemale: 3,
+    facilityId: 'f1',
+    status: 'Concluído',
+    d0Date: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString(),
+    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 6)).toISOString(),
+    investigator: 'Dra. Silva',
+    milestones: [],
+  },
 ]
 
 const INITIAL_USERS: SystemUser[] = [

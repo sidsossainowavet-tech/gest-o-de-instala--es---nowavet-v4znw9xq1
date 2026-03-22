@@ -8,39 +8,76 @@ import Header from './Header'
 import useAppStore from '@/stores/useAppStore'
 
 export default function Layout() {
-  const { studies, currentUserRole } = useAppStore()
+  const { studies, currentUserRole, facilities } = useAppStore()
   const notified = useRef(false)
 
   useEffect(() => {
     if (currentUserRole === 'Intern') return
-    if (notified.current) return
 
     let notificationsCount = 0
-    studies.forEach((s) => {
-      if (s.status !== 'Ativo' || !s.d0Date) return
-      const d0 = new Date(s.d0Date)
-      s.milestones.forEach((m) => {
-        const mDate = addDays(d0, m.dayOffset)
-        const diff = differenceInDays(mDate, new Date())
-        if (diff >= 0 && diff <= 3) {
-          setTimeout(
-            () => {
-              toast.info(
-                `ALERTA: Procedimento "${m.label}" do estudo ${s.number} está agendado para os próximos dias (${diff} dias).`,
-                { duration: 8000 },
-              )
-            },
-            1000 + notificationsCount * 1500,
-          )
-          notificationsCount++
+
+    if (!notified.current) {
+      studies.forEach((s) => {
+        if (s.status !== 'Ativo' || !s.d0Date) return
+        const d0 = new Date(s.d0Date)
+        s.milestones.forEach((m) => {
+          const mDate = addDays(d0, m.dayOffset)
+          const diff = differenceInDays(mDate, new Date())
+          if (diff >= 0 && diff <= 3) {
+            setTimeout(
+              () => {
+                toast.info(
+                  `ALERTA: Procedimento "${m.label}" do estudo ${s.number} está agendado para os próximos dias (${diff} dias).`,
+                  { duration: 8000 },
+                )
+              },
+              1000 + notificationsCount * 1500,
+            )
+            notificationsCount++
+          }
+        })
+      })
+
+      if (notificationsCount > 0) {
+        notified.current = true
+      }
+    }
+
+    if (currentUserRole === 'Manager') {
+      const notifiedReleasesStr = localStorage.getItem('notified_releases')
+      const notifiedReleases: string[] = notifiedReleasesStr ? JSON.parse(notifiedReleasesStr) : []
+      let newNotified = [...notifiedReleases]
+
+      studies.forEach((s) => {
+        if (s.status === 'Concluído' && s.conclusionDate) {
+          const conclusion = new Date(s.conclusionDate)
+          const diff = differenceInDays(new Date(), conclusion)
+
+          if (diff > 5 && !notifiedReleases.includes(s.id)) {
+            const facility = facilities.find((f) => f.id === s.facilityId)
+            const fName = facility ? facility.name : `ID: ${s.facilityId}`
+
+            setTimeout(
+              () => {
+                toast.success(
+                  `A vaga ${fName} foi liberada e está disponível para novos agendamentos.`,
+                  { duration: 10000 },
+                )
+              },
+              1000 + notificationsCount * 1500,
+            )
+
+            notificationsCount++
+            newNotified.push(s.id)
+          }
         }
       })
-    })
 
-    if (notificationsCount > 0) {
-      notified.current = true
+      if (newNotified.length > notifiedReleases.length) {
+        localStorage.setItem('notified_releases', JSON.stringify(newNotified))
+      }
     }
-  }, [studies, currentUserRole])
+  }, [studies, currentUserRole, facilities])
 
   return (
     <SidebarProvider>

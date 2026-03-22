@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import { FileText, Download, CalendarDays } from 'lucide-react'
+import { FileText, Download, CalendarDays, TrendingUp } from 'lucide-react'
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   CartesianGrid,
   XAxis,
   YAxis,
-  ResponsiveContainer,
   Tooltip as RechartsTooltip,
   Legend,
 } from 'recharts'
@@ -32,11 +33,13 @@ import {
 } from '@/components/ui/table'
 import { toast } from 'sonner'
 import { isStudyActiveOrQuarantined } from '@/lib/facility-utils'
+import { addDays, isAfter, isBefore } from 'date-fns'
 
 export default function Reports() {
   const { facilities, studies, monthlyCapacities } = useAppStore()
   const currentYear = new Date().getFullYear()
   const [selectedYear, setSelectedYear] = useState<string>(currentYear.toString())
+  const [seasonalityYear, setSeasonalityYear] = useState<string>(currentYear.toString())
 
   const facilityChartData = useMemo(() => {
     return facilities.map((f) => {
@@ -87,6 +90,53 @@ export default function Reports() {
     })
   }, [monthlyCapacities, studies, selectedYear])
 
+  const seasonalityChartData = useMemo(() => {
+    const year = parseInt(seasonalityYear)
+    const months = [
+      'Jan',
+      'Fev',
+      'Mar',
+      'Abr',
+      'Mai',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Set',
+      'Out',
+      'Nov',
+      'Dez',
+    ]
+
+    return months.map((monthName, idx) => {
+      let usedSlots = 0
+
+      studies.forEach((s) => {
+        if (!s.d0Date) return
+        const studyStart = new Date(s.d0Date)
+        let studyEnd = studyStart
+        if (s.status === 'Concluído' && s.conclusionDate) {
+          studyEnd = addDays(new Date(s.conclusionDate), 5)
+        } else {
+          const maxOffset =
+            s.milestones?.length > 0 ? Math.max(...s.milestones.map((m) => m.dayOffset)) : 30
+          studyEnd = addDays(studyStart, maxOffset + 5)
+        }
+
+        const monthStart = new Date(year, idx, 1)
+        const monthEnd = new Date(year, idx + 1, 0)
+
+        if (isBefore(studyStart, monthEnd) && isAfter(studyEnd, monthStart)) {
+          usedSlots += s.animalsTotal
+        }
+      })
+
+      return {
+        name: monthName,
+        vagasUtilizadas: usedSlots,
+      }
+    })
+  }, [studies, seasonalityYear])
+
   const chartConfig = {
     used: { label: 'Ocupado', color: 'hsl(var(--primary))' },
     free: { label: 'Disponível', color: 'hsl(var(--muted-foreground))' },
@@ -95,6 +145,10 @@ export default function Reports() {
   const capacityChartConfig = {
     'Atividades Agendadas': { label: 'Agendados', color: 'hsl(var(--primary))' },
     'Capacidade Máxima': { label: 'Capacidade', color: 'hsl(var(--secondary))' },
+  }
+
+  const seasonalityChartConfig = {
+    vagasUtilizadas: { label: 'Vagas Utilizadas', color: 'hsl(var(--primary))' },
   }
 
   const activeStudies = studies.filter((s) => s.status === 'Ativo')
@@ -118,6 +172,51 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        <Card className="col-span-full">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle className="flex items-center">
+                <TrendingUp className="mr-2 h-5 w-5 text-primary" /> Dashboard de Sazonalidade
+              </CardTitle>
+              <CardDescription>Histórico de vagas utilizadas ao longo dos meses.</CardDescription>
+            </div>
+            <div className="w-32">
+              <Select value={seasonalityYear} onValueChange={setSeasonalityYear}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Ano" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={(currentYear - 1).toString()}>{currentYear - 1}</SelectItem>
+                  <SelectItem value={currentYear.toString()}>{currentYear}</SelectItem>
+                  <SelectItem value={(currentYear + 1).toString()}>{currentYear + 1}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={seasonalityChartConfig} className="h-[300px] w-full">
+              <LineChart
+                data={seasonalityChartData}
+                margin={{ top: 20, right: 20, left: -20, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                <YAxis tickLine={false} axisLine={false} />
+                <RechartsTooltip content={<ChartTooltipContent />} />
+                <Legend content={<ChartLegendContent />} />
+                <Line
+                  type="monotone"
+                  dataKey="vagasUtilizadas"
+                  stroke="var(--color-vagasUtilizadas)"
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                  activeDot={{ r: 6 }}
+                />
+              </LineChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
         <Card className="col-span-full">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>

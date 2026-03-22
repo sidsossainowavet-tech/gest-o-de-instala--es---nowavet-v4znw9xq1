@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Mail, MessageCircle } from 'lucide-react'
+import { Mail, MessageCircle, Download } from 'lucide-react'
 import {
   BarChart,
   Bar,
@@ -95,9 +95,36 @@ export default function PhysicalCapacityReport() {
     window.open(`mailto:?subject=${subject}&body=${encoded}`, '_blank')
   }
 
+  const handleExportPDF = () => {
+    window.print()
+  }
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div
+      className="space-y-6 animate-fade-in print:space-y-4 print:bg-white print:text-black print:p-8"
+      id="pdf-report"
+    >
+      <style>{`
+        @media print {
+          @page { size: landscape; margin: 15mm; }
+          body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          nav, header, aside, .no-print, [data-sidebar="sidebar"], [data-sidebar="trigger"], [data-sidebar="rail"] { display: none !important; }
+          main { padding: 0 !important; margin: 0 !important; }
+          .print-only { display: block !important; }
+          .recharts-wrapper { max-height: 250px !important; }
+          .print-border { border: 1px solid #e2e8f0; border-radius: 8px; }
+        }
+      `}</style>
+
+      <div className="hidden print:block print-only mb-8 text-center border-b pb-4">
+        <h1 className="text-3xl font-bold text-slate-900">Gestão de Instalações - Nowavet</h1>
+        <h2 className="text-xl text-slate-700 mt-2">Relatório de Estruturas Físicas</h2>
+        <p className="text-sm text-slate-500 mt-2">
+          Data de Emissão: {format(new Date(), 'dd/MM/yyyy HH:mm')}
+        </p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             Relatório de Estruturas Físicas
@@ -117,19 +144,22 @@ export default function PhysicalCapacityReport() {
           <Button variant="outline" onClick={handleShareEmail}>
             <Mail className="mr-2 h-4 w-4" /> E-mail
           </Button>
+          <Button onClick={handleExportPDF}>
+            <Download className="mr-2 h-4 w-4" /> Exportar PDF
+          </Button>
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
+      <Card className="print:shadow-none print:border-none print-border">
+        <CardHeader className="print:pb-2">
           <CardTitle>Visão Temporal de Ocupação</CardTitle>
-          <CardDescription>
+          <CardDescription className="print:hidden">
             Gráfico mensal mostrando vagas ocupadas vs vagas livres. Vagas ocupadas consideram
             estudos ativos e o período de 5 dias de quarentena pós-estudo.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ChartContainer config={chartConfig} className="h-[350px] w-full">
+          <ChartContainer config={chartConfig} className="h-[350px] w-full print:h-[250px]">
             <BarChart data={reportData} margin={{ top: 20, right: 0, left: -20, bottom: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="name" tickLine={false} axisLine={false} />
@@ -155,13 +185,13 @@ export default function PhysicalCapacityReport() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
+      <Card className="print:shadow-none print:border-none print-border">
+        <CardHeader className="print:pb-2">
           <CardTitle>Dados Mensais</CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 print:px-4 print:pb-4">
           <Table>
-            <TableHeader className="bg-slate-50/50 dark:bg-muted/20">
+            <TableHeader className="bg-slate-50/50 dark:bg-muted/20 print:bg-slate-100">
               <TableRow>
                 <TableHead>Mês</TableHead>
                 <TableHead className="text-right">Vagas Físicas Totais</TableHead>
