@@ -50,7 +50,7 @@ export type Study = {
   investigator: string
   attachments?: DocumentAttachment[]
   chatMessages?: ChatMessage[]
-  scheduleSignature?: DigitalSignature
+  isScheduleApproved?: boolean
 }
 
 export type AuditLog = {

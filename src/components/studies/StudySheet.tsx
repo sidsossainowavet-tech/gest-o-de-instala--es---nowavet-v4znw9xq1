@@ -1,5 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Download, Send, ShieldCheck, PenTool, Calendar as CalendarIcon } from 'lucide-react'
+import {
+  Download,
+  Send,
+  ShieldCheck,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  Trash2,
+} from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 
@@ -60,6 +67,7 @@ const emptyStudy: Partial<Study> = {
   investigator: '',
   attachments: [],
   chatMessages: [],
+  isScheduleApproved: false,
 }
 
 export function StudySheet({
@@ -94,7 +102,6 @@ export function StudySheet({
 
   const currentOccupied = useMemo(() => {
     if (!formData.facilityId || !startDate) return 0
-    // Simplified occupancy check at start date for validation warnings
     return allStudies
       .filter(
         (s) =>
@@ -125,8 +132,6 @@ export function StudySheet({
     if (!config) return { configured: false, used: usedSlots, max: 0 }
     return { configured: true, used: usedSlots, max: config.maxSlots }
   }, [startDate, monthlyCapacities, allStudies, formData.id])
-
-  const isScheduleSigned = !!formData.scheduleSignature
 
   const handleSave = () => {
     const {
@@ -173,7 +178,7 @@ export function StudySheet({
     }
 
     if (['Ativo', 'Concluído'].includes(formData.status || '') && selectedFacility && startDate) {
-      const willOccupy = true // We simply evaluate occupancy at start date
+      const willOccupy = true
       if (willOccupy && currentOccupied + totalAllocated > selectedFacility.capacity) {
         toast.warning(
           `Aviso de Capacidade: A instalação pode não ter ${totalAllocated} vagas livres na data de início selecionada. Limite: ${selectedFacility.capacity}.`,
@@ -203,6 +208,7 @@ export function StudySheet({
       animalsFemale: Number(animalsFemale) || 0,
       attachments: formData.attachments || [],
       chatMessages: formData.chatMessages || [],
+      isScheduleApproved: !!formData.isScheduleApproved,
     })
 
     toast.success(study ? 'Estudo salvo com sucesso.' : 'Estudo submetido com sucesso.')
@@ -425,41 +431,25 @@ export function StudySheet({
           <TabsContent value="cronograma" className="space-y-6 pt-4">
             <div className="flex items-center justify-between bg-muted/50 p-4 rounded-lg border">
               <div>
-                <h4 className="font-medium text-sm">Aprovação do Cronograma</h4>
+                <h4 className="font-medium text-sm">Validação do Cronograma</h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  A assinatura digital documenta a validação das datas acordadas.
+                  Confirme as datas de início e término do estudo.
                 </p>
               </div>
-              {isScheduleSigned ? (
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <p className="text-xs font-semibold">{formData.scheduleSignature?.signedBy}</p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {formData.scheduleSignature?.timestamp
-                        ? format(new Date(formData.scheduleSignature.timestamp), 'dd/MM/yyyy HH:mm')
-                        : ''}
-                    </p>
-                  </div>
-                  <Badge className="bg-emerald-500 hover:bg-emerald-600 border-emerald-600 text-white">
-                    <ShieldCheck className="mr-1 h-3 w-3" /> Verificado
-                  </Badge>
-                </div>
+              {formData.isScheduleApproved ? (
+                <Badge className="bg-emerald-500 hover:bg-emerald-600 border-emerald-600 text-white">
+                  <ShieldCheck className="mr-1 h-3 w-3" /> Datas Aprovadas
+                </Badge>
               ) : (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const user = users.find((u) => u.id === useAppStore.getState().currentUser?.id)
-                    const signature: DigitalSignature = {
-                      signedBy: user?.name || 'Usuário Sistema',
-                      role: currentUserRole,
-                      timestamp: new Date().toISOString(),
-                    }
-                    setFormData((prev) => ({ ...prev, scheduleSignature: signature }))
-                    toast.success('Cronograma assinado digitalmente.')
+                    setFormData((prev) => ({ ...prev, isScheduleApproved: true }))
+                    toast.success('Datas do cronograma aprovadas com sucesso.')
                   }}
                 >
-                  <PenTool className="mr-2 h-4 w-4" /> Assinar Datas
+                  <CheckCircle2 className="mr-2 h-4 w-4" /> Confirmar Datas
                 </Button>
               )}
             </div>
