@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, CheckCircle2, AlertCircle, CalendarClock } from 'lucide-react'
+import { Plus, CheckCircle2, AlertCircle, CalendarClock, Building2 } from 'lucide-react'
 import { addDays, isAfter, isBefore, format, startOfDay } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
