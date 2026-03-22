@@ -6,6 +6,8 @@ import {
   BarChart2,
   Stethoscope,
   ShieldAlert,
+  PieChart,
+  Settings,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -29,10 +31,12 @@ export default function AppSidebar() {
     { title: 'Estudos Clínicos', url: '/estudos', icon: TestTube },
     { title: 'Instalações', url: '/instalacoes', icon: Building2 },
     { title: 'Relatórios', url: '/relatorios', icon: BarChart2 },
+    { title: 'Analytics', url: '/analytics', icon: PieChart },
   ]
 
   if (currentUserRole === 'Manager') {
     items.push({ title: 'Auditoria', url: '/auditoria', icon: ShieldAlert })
+    items.push({ title: 'Configurações', url: '/settings', icon: Settings })
   }
 
   return (

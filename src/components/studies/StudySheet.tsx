@@ -1,13 +1,25 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Mail, Plus, Trash2, Calendar as CalendarIcon, Download } from 'lucide-react'
+import {
+  Mail,
+  Plus,
+  Trash2,
+  Calendar as CalendarIcon,
+  Download,
+  Send,
+  ShieldCheck,
+  PenTool,
+} from 'lucide-react'
 import { format, addDays } from 'date-fns'
 import { toast } from 'sonner'
 
 import useAppStore from '@/stores/useAppStore'
-import { Study, Milestone, Facility } from '@/lib/types'
+import { Study, Milestone, Facility, ChatMessage, DigitalSignature } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -53,6 +65,7 @@ const emptyStudy: Partial<Study> = {
   investigator: '',
   milestones: [],
   attachments: [],
+  chatMessages: [],
 }
 
 export function StudySheet({
@@ -63,7 +76,7 @@ export function StudySheet({
   allStudies,
   onSave,
 }: StudySheetProps) {
-  const { currentUserRole } = useAppStore()
+  const { currentUserRole, updateStudy } = useAppStore()
   const isIntern = currentUserRole === 'Intern'
 
   const [formData, setFormData] = useState<Partial<Study>>(emptyStudy)
@@ -71,6 +84,7 @@ export function StudySheet({
 
   const [newMSLabel, setNewMSLabel] = useState('')
   const [newMSDay, setNewMSDay] = useState('')
+  const [chatInput, setChatInput] = useState('')
 
   useEffect(() => {
     if (study && open) {
@@ -95,6 +109,9 @@ export function StudySheet({
     () => facilities.find((f) => f.id === formData.facilityId),
     [formData.facilityId, facilities],
   )
+
+  const isScheduleSigned = !!formData.scheduleSignature
+  const canEditSchedule = !isIntern && !isScheduleSigned
 
   const handleSave = () => {
     const { number, ceua, animalsTotal, animalsMale, animalsFemale, facilityId, investigator } =
@@ -128,6 +145,7 @@ export function StudySheet({
       animalsFemale: Number(animalsFemale),
       milestones: formData.milestones || [],
       attachments: formData.attachments || [],
+      chatMessages: formData.chatMessages || [],
     })
 
     toast.success('Estudo salvo com sucesso.')
@@ -174,19 +192,44 @@ export function StudySheet({
     }))
   }
 
+  const handleSendChat = () => {
+    if (!chatInput.trim()) return
+    const newMsg: ChatMessage = {
+      id: Math.random().toString(36).substring(7),
+      senderName:
+        currentUserRole === 'Manager'
+          ? 'Gerente Principal'
+          : currentUserRole === 'Researcher'
+            ? 'Pesquisador'
+            : 'Estagiário',
+      senderRole: currentUserRole,
+      text: chatInput,
+      timestamp: new Date().toISOString(),
+    }
+    const newMessages = [...(formData.chatMessages || []), newMsg]
+    const updatedStudy = { ...formData, chatMessages: newMessages } as Study
+    setFormData(updatedStudy)
+    setChatInput('')
+
+    if (formData.id) {
+      updateStudy(updatedStudy)
+    }
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:max-w-xl md:max-w-2xl overflow-y-auto w-full">
+      <SheetContent className="sm:max-w-xl md:max-w-3xl overflow-y-auto w-full">
         <SheetHeader className="pb-4">
           <SheetTitle>{study ? 'Detalhes do Estudo' : 'Novo Estudo Clínico'}</SheetTitle>
           <SheetDescription>Informações gerais, cronograma e documentos anexos.</SheetDescription>
         </SheetHeader>
 
         <Tabs defaultValue="geral" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="geral">Geral</TabsTrigger>
             <TabsTrigger value="cronograma">Cronograma</TabsTrigger>
             <TabsTrigger value="documentos">Documentos</TabsTrigger>
+            <TabsTrigger value="chat">Discussão</TabsTrigger>
           </TabsList>
 
           <TabsContent value="geral" className="space-y-4 pt-4">
@@ -298,6 +341,50 @@ export function StudySheet({
           </TabsContent>
 
           <TabsContent value="cronograma" className="space-y-6 pt-4">
+            <div className="flex items-center justify-between bg-muted/50 p-4 rounded-lg border">
+              <div>
+                <h4 className="font-medium text-sm">Aprovação do Cronograma</h4>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Requer assinatura digital para validação e bloqueio de edições.
+                </p>
+              </div>
+              {isScheduleSigned ? (
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-xs font-semibold">{formData.scheduleSignature?.signedBy}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {formData.scheduleSignature?.timestamp
+                        ? format(new Date(formData.scheduleSignature.timestamp), 'dd/MM/yyyy HH:mm')
+                        : ''}
+                    </p>
+                  </div>
+                  <Badge className="bg-emerald-500 hover:bg-emerald-600 border-emerald-600 text-white">
+                    <ShieldCheck className="mr-1 h-3 w-3" /> Verificado
+                  </Badge>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const signature: DigitalSignature = {
+                      signedBy:
+                        currentUserRole === 'Manager'
+                          ? 'Gerente Principal'
+                          : 'Pesquisador Responsável',
+                      role: currentUserRole,
+                      timestamp: new Date().toISOString(),
+                    }
+                    setFormData((prev) => ({ ...prev, scheduleSignature: signature }))
+                    toast.success('Cronograma assinado digitalmente.')
+                  }}
+                  disabled={isIntern}
+                >
+                  <PenTool className="mr-2 h-4 w-4" /> Assinar e Aprovar
+                </Button>
+              )}
+            </div>
+
             <div className="flex flex-col sm:flex-row gap-4 items-end bg-accent/30 p-4 rounded-lg border border-accent">
               <div className="space-y-2 flex-1">
                 <Label>Data Base (Dia 0)</Label>
@@ -305,7 +392,7 @@ export function StudySheet({
                   date={d0Date}
                   setDate={setD0Date}
                   className="w-full"
-                  disabled={isIntern}
+                  disabled={!canEditSchedule}
                 />
               </div>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -331,7 +418,7 @@ export function StudySheet({
             </div>
 
             <div className="space-y-4">
-              {!isIntern && (
+              {!isIntern && canEditSchedule && (
                 <div className="flex items-end gap-2">
                   <div className="space-y-2 w-24 shrink-0">
                     <Label>Dia</Label>
@@ -362,14 +449,14 @@ export function StudySheet({
                       <TableHead className="w-20">Dia</TableHead>
                       <TableHead>Evento</TableHead>
                       <TableHead className="w-32">Data</TableHead>
-                      {!isIntern && <TableHead className="w-16"></TableHead>}
+                      {!isIntern && canEditSchedule && <TableHead className="w-16"></TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!formData.milestones || formData.milestones.length === 0 ? (
                       <TableRow>
                         <TableCell
-                          colSpan={isIntern ? 3 : 4}
+                          colSpan={!isIntern && canEditSchedule ? 4 : 3}
                           className="text-center text-muted-foreground h-24"
                         >
                           Nenhum evento adicionado.
@@ -385,7 +472,7 @@ export function StudySheet({
                           <TableCell className="text-muted-foreground">
                             {d0Date ? format(addDays(d0Date, m.dayOffset), 'dd/MM/yyyy') : '-'}
                           </TableCell>
-                          {!isIntern && (
+                          {!isIntern && canEditSchedule && (
                             <TableCell>
                               <Button
                                 variant="ghost"
@@ -452,13 +539,14 @@ export function StudySheet({
                   <TableRow>
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Data de Envio</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead className="w-16"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {!formData.attachments || formData.attachments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                      <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
                         Nenhum documento anexado.
                       </TableCell>
                     </TableRow>
@@ -478,7 +566,42 @@ export function StudySheet({
                           {format(new Date(doc.uploadedAt), 'dd/MM/yyyy HH:mm')}
                         </TableCell>
                         <TableCell>
-                          {!isIntern && (
+                          {doc.signature ? (
+                            <Badge
+                              variant="outline"
+                              className="text-emerald-600 border-emerald-300"
+                            >
+                              <ShieldCheck className="mr-1 h-3 w-3" /> Assinado
+                            </Badge>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                const signature: DigitalSignature = {
+                                  signedBy:
+                                    currentUserRole === 'Manager'
+                                      ? 'Gerente Principal'
+                                      : 'Pesquisador Responsável',
+                                  role: currentUserRole,
+                                  timestamp: new Date().toISOString(),
+                                }
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  attachments: prev.attachments?.map((d) =>
+                                    d.id === doc.id ? { ...d, signature } : d,
+                                  ),
+                                }))
+                                toast.success('Documento assinado digitalmente.')
+                              }}
+                              disabled={isIntern}
+                            >
+                              Assinar
+                            </Button>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {!isIntern && !doc.signature && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -501,9 +624,66 @@ export function StudySheet({
               </Table>
             </div>
           </TabsContent>
+
+          <TabsContent value="chat" className="pt-4 flex flex-col h-[400px]">
+            <ScrollArea className="flex-1 border rounded-md p-4 bg-muted/20 mb-4">
+              <div className="space-y-4">
+                {!formData.chatMessages || formData.chatMessages.length === 0 ? (
+                  <div className="text-center text-muted-foreground text-sm py-8">
+                    Nenhuma mensagem nesta discussão.
+                  </div>
+                ) : (
+                  formData.chatMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex gap-3 ${msg.senderRole === currentUserRole ? 'flex-row-reverse' : 'flex-row'}`}
+                    >
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
+                          {msg.senderName.substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div
+                        className={`flex flex-col ${msg.senderRole === currentUserRole ? 'items-end' : 'items-start'} max-w-[70%]`}
+                      >
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="text-xs font-medium">{msg.senderName}</span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {format(new Date(msg.timestamp), 'HH:mm')}
+                          </span>
+                        </div>
+                        <div
+                          className={`text-sm p-3 rounded-lg shadow-sm ${msg.senderRole === currentUserRole ? 'bg-primary text-primary-foreground rounded-tr-none' : 'bg-background border rounded-tl-none'}`}
+                        >
+                          {msg.text}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+            <div className="flex gap-2 shrink-0">
+              <Input
+                placeholder="Escreva uma mensagem..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendChat()}
+                disabled={!formData.id && !study}
+              />
+              <Button onClick={handleSendChat} disabled={!formData.id && !study}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+            {!formData.id && !study && (
+              <p className="text-xs text-muted-foreground text-center mt-2">
+                Salve o estudo primeiro para habilitar o chat.
+              </p>
+            )}
+          </TabsContent>
         </Tabs>
 
-        <SheetFooter className="pt-8">
+        <SheetFooter className="pt-8 mt-auto">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {isIntern ? 'Fechar' : 'Cancelar'}
           </Button>

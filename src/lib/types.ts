@@ -10,11 +10,28 @@ export type Milestone = {
   dayOffset: number
 }
 
+export type UserRole = 'Manager' | 'Researcher' | 'Intern'
+
+export type DigitalSignature = {
+  signedBy: string
+  role: UserRole
+  timestamp: string
+}
+
 export type DocumentAttachment = {
   id: string
   name: string
   url: string
   uploadedAt: string
+  signature?: DigitalSignature
+}
+
+export type ChatMessage = {
+  id: string
+  senderName: string
+  senderRole: UserRole
+  text: string
+  timestamp: string
 }
 
 export type Study = {
@@ -30,9 +47,9 @@ export type Study = {
   milestones: Milestone[]
   investigator: string
   attachments?: DocumentAttachment[]
+  chatMessages?: ChatMessage[]
+  scheduleSignature?: DigitalSignature
 }
-
-export type UserRole = 'Manager' | 'Researcher' | 'Intern'
 
 export type AuditLog = {
   id: string
