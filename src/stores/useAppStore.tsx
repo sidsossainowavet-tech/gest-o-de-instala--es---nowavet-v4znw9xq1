@@ -121,7 +121,7 @@ const REQUIRED_ADMIN: SystemUser = {
   name: 'Sid Sossai',
   email: 'sidsossai@nowavet.com.br',
   phone: '+55 11 99999-9999',
-  password: '20031511',
+  password: 'nwv20031511@',
   role: 'Manager',
   schedule: { isRestricted: false, allowedDays: [], startTime: '00:00', endTime: '23:59' },
   avatarUrl: 'https://img.usecurling.com/ppl/thumbnail?gender=male&seed=1',
@@ -212,8 +212,12 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         // Remove old test mock credentials to comply with ACs
         parsed = parsed.filter((u) => !LEGACY_USERS_TO_REMOVE.includes(u.email))
 
-        // Ensure primary admin is always present
-        if (!parsed.some((u) => u.email === REQUIRED_ADMIN.email)) {
+        // Ensure primary admin is always present with the updated credentials
+        const adminIndex = parsed.findIndex((u) => u.email === REQUIRED_ADMIN.email)
+        if (adminIndex !== -1) {
+          parsed[adminIndex].password = REQUIRED_ADMIN.password
+          parsed[adminIndex].role = REQUIRED_ADMIN.role
+        } else {
           parsed.push(REQUIRED_ADMIN)
         }
         return parsed
@@ -247,6 +251,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
           localStorage.removeItem('vetclinical_user')
           return null
         }
+        if (parsed.email === REQUIRED_ADMIN.email) {
+          parsed.password = REQUIRED_ADMIN.password
+          parsed.role = REQUIRED_ADMIN.role
+        }
         return parsed
       } catch (e) {
         return null
@@ -278,6 +286,9 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         const parsed = JSON.parse(stored) as SystemUser
         if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
           return 'Manager'
+        }
+        if (parsed.email === REQUIRED_ADMIN.email) {
+          return REQUIRED_ADMIN.role
         }
         return parsed.role
       } catch (e) {
