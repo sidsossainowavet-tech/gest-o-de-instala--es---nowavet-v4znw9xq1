@@ -21,7 +21,7 @@ export default function Login() {
     }
   }, [isAuthenticated, navigate])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email || !password) {
       toast.error('Preencha todos os campos para continuar.')
@@ -30,9 +30,12 @@ export default function Login() {
 
     setIsLoading(true)
 
-    setTimeout(() => {
-      const success = login(email, password)
-      setIsLoading(false)
+    try {
+      // Artificial delay for UX while awaiting potential cloud operations
+      const [success] = await Promise.all([
+        login(email, password),
+        new Promise((resolve) => setTimeout(resolve, 800)),
+      ])
 
       if (success) {
         toast.success('Autenticação realizada com sucesso!')
@@ -40,7 +43,11 @@ export default function Login() {
       } else {
         toast.error('E-mail ou senha incorretos.')
       }
-    }, 800)
+    } catch (error) {
+      toast.error('Ocorreu um erro ao conectar com o serviço de autenticação.')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase'
 import {
   Facility,
   Study,
@@ -21,8 +22,9 @@ interface AppStoreContextType {
   currentUserRole: UserRole
   setCurrentUserRole: (role: UserRole) => void
   isAuthenticated: boolean
+  cloudConnected: boolean
   currentUser: SystemUser | null
-  login: (email: string, password?: string) => boolean
+  login: (email: string, password?: string) => Promise<boolean>
   logout: () => void
   hasPermission: (permission: keyof UserPermissions) => boolean
   addFacility: (facility: Facility) => void
@@ -77,35 +79,6 @@ const INITIAL_STUDIES: Study[] = [
     endDate: null,
     investigator: 'Dr. Carlos Mendes',
   },
-  {
-    id: 's3',
-    number: 'EST-2024-003',
-    ceua: 'CEUA-5555/24',
-    allocatedSlots: 5,
-    animalsTotal: 10,
-    animalsMale: 5,
-    animalsFemale: 5,
-    facilityId: 'f1',
-    status: 'Concluído',
-    startDate: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString(),
-    endDate: new Date(new Date().setDate(new Date().getDate() - 5)).toISOString(),
-    conclusionDate: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
-    investigator: 'Dra. Silva',
-  },
-  {
-    id: 's4',
-    number: 'EST-2024-004',
-    ceua: 'CEUA-1111/24',
-    allocatedSlots: 20,
-    animalsTotal: 20,
-    animalsMale: 10,
-    animalsFemale: 10,
-    facilityId: 'f2',
-    status: 'Pendente',
-    startDate: null,
-    endDate: null,
-    investigator: 'Dra. Ana Silva',
-  },
 ]
 
 const DEFAULT_PERMISSIONS: UserPermissions = {
@@ -147,6 +120,8 @@ const INITIAL_SETTINGS: GlobalSettings = {
 const AppStoreContext = createContext<AppStoreContextType | undefined>(undefined)
 
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
+  const [cloudConnected, setCloudConnected] = useState<boolean>(false)
+
   const [facilities, setFacilities] = useState<Facility[]>(() => {
     const stored = localStorage.getItem('vetclinical_facilities')
     return stored ? JSON.parse(stored) : INITIAL_FACILITIES
@@ -184,7 +159,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [syncQueue])
 
   const enqueueSync = (action: string, entity: any) => {
-    if (!navigator.onLine) {
+    if (!navigator.onLine && !cloudConnected) {
       setSyncQueue((prev) => [...prev, { action, entity }])
       toast.info('Modificação salva offline. Será sincronizada quando a conexão retornar.', {
         id: 'offline-toast-save',
@@ -209,10 +184,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     if (stored) {
       try {
         let parsed = JSON.parse(stored) as SystemUser[]
-        // Remove old test mock credentials to comply with ACs
         parsed = parsed.filter((u) => !LEGACY_USERS_TO_REMOVE.includes(u.email))
-
-        // Ensure primary admin is always present with the updated credentials
         const adminIndex = parsed.findIndex((u) => u.email === REQUIRED_ADMIN.email)
         if (adminIndex !== -1) {
           parsed[adminIndex].password = REQUIRED_ADMIN.password
@@ -240,13 +212,63 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem('vetclinical_settings', JSON.stringify(globalSettings))
   }, [globalSettings])
 
+  const fetchCloudData = async () => {
+    if (!supabase) return
+    try {
+      const [fac, stud, usr, cap, log, set] = await Promise.all([
+        supabase.from('facilities').select('*'),
+        supabase.from('studies').select('*'),
+        supabase.from('users').select('*'),
+        supabase.from('capacities').select('*'),
+        supabase.from('audit_logs').select('*').order('timestamp', { ascending: false }).limit(100),
+        supabase.from('settings').select('*').limit(1),
+      ])
+
+      if (fac.data?.length) setFacilities(fac.data)
+      if (stud.data?.length) setStudies(stud.data)
+      if (usr.data?.length) {
+        let fetchedUsers = usr.data
+        if (!fetchedUsers.some((u) => u.email === REQUIRED_ADMIN.email)) {
+          fetchedUsers.push(REQUIRED_ADMIN)
+        }
+        setUsers(fetchedUsers)
+      }
+      if (cap.data?.length) setMonthlyCapacities(cap.data)
+      if (log.data?.length) setAuditLogs(log.data)
+      if (set.data?.length) setGlobalSettings(set.data[0])
+
+      setCloudConnected(true)
+    } catch (e) {
+      console.error('Falha na sincronização inicial com Supabase', e)
+      setCloudConnected(false)
+    }
+  }
+
+  useEffect(() => {
+    if (supabase) {
+      fetchCloudData()
+
+      const channel = supabase
+        .channel('schema-db-changes')
+        .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+          fetchCloudData() // Refetch fully to keep simple and consistent across devices
+        })
+        .subscribe((status) => {
+          setCloudConnected(status === 'SUBSCRIBED')
+        })
+
+      return () => {
+        supabase.removeChannel(channel)
+      }
+    }
+  }, [])
+
   const [currentUser, setCurrentUser] = useState<SystemUser | null>(() => {
     const stored = localStorage.getItem('vetclinical_user')
     if (stored) {
       try {
         const parsed = JSON.parse(stored) as SystemUser
         if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
-          // Force logout of removed legacy accounts
           localStorage.removeItem('vetclinical_auth')
           localStorage.removeItem('vetclinical_user')
           return null
@@ -269,9 +291,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     if (storedUser) {
       try {
         const parsed = JSON.parse(storedUser) as SystemUser
-        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
-          return false
-        }
+        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) return false
       } catch (e) {
         return false
       }
@@ -284,12 +304,8 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     if (stored) {
       try {
         const parsed = JSON.parse(stored) as SystemUser
-        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) {
-          return 'Manager'
-        }
-        if (parsed.email === REQUIRED_ADMIN.email) {
-          return REQUIRED_ADMIN.role
-        }
+        if (LEGACY_USERS_TO_REMOVE.includes(parsed.email)) return 'Manager'
+        if (parsed.email === REQUIRED_ADMIN.email) return REQUIRED_ADMIN.role
         return parsed.role
       } catch (e) {
         return 'Manager'
@@ -303,20 +319,45 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     return !!currentUser?.permissions?.[permission]
   }
 
-  const login = (email: string, password?: string) => {
-    const user = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
+  const login = async (email: string, password?: string) => {
+    const isMaster = email.trim().toLowerCase() === REQUIRED_ADMIN.email.toLowerCase()
+    const dbUser = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
 
-    if (!user || user.password !== password) {
-      return false
+    // 1. Try real Cloud Backend Auth first
+    if (supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password: password || '',
+        })
+        if (!error && data.user) {
+          const u = dbUser || (isMaster ? REQUIRED_ADMIN : null)
+          if (u) {
+            setCurrentUser(u)
+            setCurrentUserRole(u.role)
+            setIsAuthenticated(true)
+            localStorage.setItem('vetclinical_auth', 'true')
+            localStorage.setItem('vetclinical_user', JSON.stringify(u))
+            return true
+          }
+        }
+      } catch (err) {
+        console.error('Supabase auth failed, verifying fallback database users', err)
+      }
     }
 
-    setCurrentUser(user)
-    setCurrentUserRole(user.role)
-    setIsAuthenticated(true)
+    // 2. Hybrid fallback for teammates synced from "users" table or offline local DB
+    const u = dbUser || (isMaster ? REQUIRED_ADMIN : null)
+    if (u && u.password === password) {
+      setCurrentUser(u)
+      setCurrentUserRole(u.role)
+      setIsAuthenticated(true)
+      localStorage.setItem('vetclinical_auth', 'true')
+      localStorage.setItem('vetclinical_user', JSON.stringify(u))
+      return true
+    }
 
-    localStorage.setItem('vetclinical_auth', 'true')
-    localStorage.setItem('vetclinical_user', JSON.stringify(user))
-    return true
+    return false
   }
 
   const logout = () => {
@@ -324,6 +365,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setIsAuthenticated(false)
     localStorage.removeItem('vetclinical_auth')
     localStorage.removeItem('vetclinical_user')
+    if (supabase) supabase.auth.signOut().catch(console.error)
   }
 
   const logAction = (
@@ -334,26 +376,30 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     oldValue?: string,
     newValue?: string,
   ) => {
-    setAuditLogs((prev) => [
-      {
-        id: Math.random().toString(36).substring(7),
-        timestamp: new Date().toISOString(),
-        userRole: currentUserRole,
-        userName: currentUser?.name || 'Sistema',
-        action,
-        entityType,
-        entityId,
-        details,
-        oldValue,
-        newValue,
-      },
-      ...prev,
-    ])
+    const log: AuditLog = {
+      id: Math.random().toString(36).substring(7),
+      timestamp: new Date().toISOString(),
+      userRole: currentUserRole,
+      userName: currentUser?.name || 'Sistema',
+      action,
+      entityType,
+      entityId,
+      details,
+      oldValue,
+      newValue,
+    }
+    setAuditLogs((prev) => [log, ...prev])
+    if (supabase) supabase.from('audit_logs').insert(log).catch(console.error)
   }
 
   const updateGlobalSettings = (settings: Partial<GlobalSettings>) => {
     setGlobalSettings((prev) => {
       const updated = { ...prev, ...settings }
+      if (supabase)
+        supabase
+          .from('settings')
+          .upsert({ id: 1, ...updated })
+          .catch(console.error)
       logAction('UPDATE', 'Settings', 'global', 'Configurações globais atualizadas.')
       return updated
     })
@@ -361,12 +407,15 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addFacility = (facility: Facility) => {
     setFacilities((prev) => [...prev, facility])
+    if (supabase) supabase.from('facilities').insert(facility).catch(console.error)
     logAction('CREATE', 'Facility', facility.id, `Instalação ${facility.name} criada.`)
     enqueueSync('ADD_FACILITY', facility)
   }
 
   const updateFacility = (facility: Facility) => {
     setFacilities((prev) => prev.map((f) => (f.id === facility.id ? facility : f)))
+    if (supabase)
+      supabase.from('facilities').update(facility).eq('id', facility.id).catch(console.error)
     logAction('UPDATE', 'Facility', facility.id, `Instalação ${facility.name} atualizada.`)
     enqueueSync('UPDATE_FACILITY', facility)
   }
@@ -374,6 +423,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const deleteFacility = (id: string) => {
     const old = facilities.find((f) => f.id === id)
     setFacilities((prev) => prev.filter((f) => f.id !== id))
+    if (supabase) supabase.from('facilities').delete().eq('id', id).catch(console.error)
     if (old) {
       logAction('DELETE', 'Facility', id, `Instalação ${old.name} excluída.`)
       enqueueSync('DELETE_FACILITY', { id })
@@ -386,15 +436,15 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         if (f.id === facilityId) {
           const waitlist = f.waitlist || []
           if (!waitlist.find((w) => w.studyId === studyId)) {
-            logAction('UPDATE', 'Facility', facilityId, `Estudo adicionado à fila de espera.`)
-            enqueueSync('UPDATE_FACILITY', {
-              ...f,
-              waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }],
-            })
-            return {
+            const updated = {
               ...f,
               waitlist: [...waitlist, { studyId, addedAt: new Date().toISOString() }],
             }
+            if (supabase)
+              supabase.from('facilities').update(updated).eq('id', f.id).catch(console.error)
+            logAction('UPDATE', 'Facility', facilityId, `Estudo adicionado à fila de espera.`)
+            enqueueSync('UPDATE_FACILITY', updated)
+            return updated
           }
         }
         return f
@@ -406,13 +456,15 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setFacilities((prev) =>
       prev.map((f) => {
         if (f.id === facilityId) {
-          logAction('UPDATE', 'Facility', facilityId, `Estudo removido da fila de espera.`)
-          const newFacility = {
+          const updated = {
             ...f,
             waitlist: (f.waitlist || []).filter((w) => w.studyId !== studyId),
           }
-          enqueueSync('UPDATE_FACILITY', newFacility)
-          return newFacility
+          if (supabase)
+            supabase.from('facilities').update(updated).eq('id', f.id).catch(console.error)
+          logAction('UPDATE', 'Facility', facilityId, `Estudo removido da fila de espera.`)
+          enqueueSync('UPDATE_FACILITY', updated)
+          return updated
         }
         return f
       }),
@@ -421,6 +473,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addStudy = (study: Study) => {
     setStudies((prev) => [...prev, study])
+    if (supabase) supabase.from('studies').insert(study).catch(console.error)
     logAction(
       'CREATE',
       'Study',
@@ -432,6 +485,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const updateStudy = (study: Study) => {
     setStudies((prev) => prev.map((s) => (s.id === study.id ? study : s)))
+    if (supabase) supabase.from('studies').update(study).eq('id', study.id).catch(console.error)
     logAction(
       'UPDATE',
       'Study',
@@ -444,6 +498,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const deleteStudy = (id: string) => {
     const old = studies.find((s) => s.id === id)
     setStudies((prev) => prev.filter((s) => s.id !== id))
+    if (supabase) supabase.from('studies').delete().eq('id', id).catch(console.error)
     if (old) {
       logAction(
         'DELETE',
@@ -457,11 +512,13 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const addUser = (user: SystemUser) => {
     setUsers((prev) => [...prev, user])
+    if (supabase) supabase.from('users').insert(user).catch(console.error)
     logAction('CREATE', 'User', user.id, `Usuário ${user.name} criado.`)
   }
 
   const updateUser = (user: SystemUser) => {
     setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+    if (supabase) supabase.from('users').update(user).eq('id', user.id).catch(console.error)
     if (currentUser?.id === user.id) {
       setCurrentUser(user)
       localStorage.setItem('vetclinical_user', JSON.stringify(user))
@@ -472,6 +529,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const deleteUser = (id: string) => {
     const old = users.find((u) => u.id === id)
     setUsers((prev) => prev.filter((u) => u.id !== id))
+    if (supabase) supabase.from('users').delete().eq('id', id).catch(console.error)
     if (old) logAction('DELETE', 'User', id, `Usuário ${old.name} excluído.`)
   }
 
@@ -479,15 +537,19 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setMonthlyCapacities((prev) => {
       const existing = prev.find((c) => c.month === capacity.month && c.year === capacity.year)
       if (existing) {
+        const updated = { ...capacity, id: existing.id }
+        if (supabase)
+          supabase.from('capacities').update(updated).eq('id', existing.id).catch(console.error)
         logAction(
           'UPDATE',
           'Capacity',
           existing.id,
           `Capacidade de ${capacity.month}/${capacity.year} alterada para ${capacity.maxSlots}.`,
         )
-        return prev.map((c) => (c.id === existing.id ? { ...capacity, id: existing.id } : c))
+        return prev.map((c) => (c.id === existing.id ? updated : c))
       }
       const newCapacity = { ...capacity, id: Math.random().toString(36).substring(7) }
+      if (supabase) supabase.from('capacities').insert(newCapacity).catch(console.error)
       logAction(
         'CREATE',
         'Capacity',
@@ -510,6 +572,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         currentUserRole,
         setCurrentUserRole,
         isAuthenticated,
+        cloudConnected,
         currentUser,
         login,
         logout,

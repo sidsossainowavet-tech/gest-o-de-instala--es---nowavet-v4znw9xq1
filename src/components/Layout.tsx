@@ -5,6 +5,7 @@ import { addDays, differenceInDays } from 'date-fns'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import AppSidebar from './AppSidebar'
 import Header from './Header'
+import { CloudStatusBadge } from './CloudStatusBadge'
 import useAppStore from '@/stores/useAppStore'
 
 export default function Layout() {
@@ -82,8 +83,9 @@ export default function Layout() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="flex flex-col min-h-screen bg-slate-50/40 dark:bg-background">
+      <SidebarInset className="flex flex-col min-h-screen bg-slate-50/40 dark:bg-background relative">
         <Header />
+        <CloudStatusBadge />
         <main className="flex-1 p-4 md:p-8 overflow-x-hidden animate-fade-in">
           <Outlet />
         </main>
